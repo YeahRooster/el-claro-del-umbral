@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>El Claro del Umbral — Capítulo 1</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <div id="app">
@@ -26,11 +26,11 @@
           <label>Elegí tu personaje:</label>
           <div class="avatar-grid">
             <button type="button" class="avatar-option selected" data-avatar="boy">
-              <img src="assets/personaje_base.png" alt="Protagonista chico" />
+              <img src="assets/personaje_base.png?v=11" alt="Protagonista chico" />
               <span>Viajero</span>
             </button>
             <button type="button" class="avatar-option" data-avatar="girl">
-              <img src="assets/personaje_femenino.png" alt="Protagonista chica" />
+              <img src="assets/personaje_femenino.png?v=11" alt="Protagonista chica" />
               <span>Viajera</span>
             </button>
           </div>
@@ -53,10 +53,18 @@
               <span id="hud-objective" class="objective-text">Objetivo: Explorá el claro</span>
             </div>
             <div class="hud-actions">
-              <button id="btn-story" class="hud-btn" title="Leer pergamino de la historia">📜 Historia</button>
-              <button id="btn-journal" class="hud-btn" title="Libro del Maestro Arquímedes">📖 Libro</button>
-              <button id="btn-backpack" class="hud-btn" title="Abrir Mochila">🎒 Mochila (<span id="backpack-count">0</span>)</button>
-              <button id="btn-audio" class="hud-btn" title="Activar o silenciar sonido ambiental">🔊</button>
+              <button id="btn-story" class="hud-btn" title="Leer pergamino de la historia">
+                <img class="hud-icon" src="assets/ui/icono_historia.png" alt="" /> Historia
+              </button>
+              <button id="btn-journal" class="hud-btn" title="Libro del Maestro Arquímedes">
+                <img class="hud-icon" src="assets/ui/icono_libro.png" alt="" /> Libro
+              </button>
+              <button id="btn-backpack" class="hud-btn" title="Abrir Mochila">
+                <img class="hud-icon" src="assets/ui/icono_mochila.png" alt="" /> Mochila (<span id="backpack-count">0</span>)
+              </button>
+              <button id="btn-audio" class="hud-btn hud-btn-icon" title="Activar o silenciar sonido ambiental">
+                <img id="icon-audio" class="hud-icon" src="assets/ui/icono_volumen.png" alt="Sonido" />
+              </button>
               <button id="btn-fullscreen" class="hud-btn" title="Pantalla completa">⛶</button>
             </div>
           </header>
@@ -71,33 +79,33 @@
           <div id="stage-characters" class="stage-characters">
             <button id="char-player" class="stage-char player-pos" title="Vos">
               <div id="player-puppet" class="puppet puppet-human">
-                <img id="rig-player-leg-l" class="rig-part part-leg-l" src="assets/rig/boy_leg_l.png" alt="" />
-                <img id="rig-player-leg-r" class="rig-part part-leg-r" src="assets/rig/boy_leg_r.png" alt="" />
-                <img id="rig-player-torso" class="rig-part part-torso" src="assets/rig/boy_torso.png" alt="" />
+                <img id="rig-player-leg-l" class="rig-part part-leg-l" src="assets/rig/boy_leg_l.png?v=11" alt="" />
+                <img id="rig-player-leg-r" class="rig-part part-leg-r" src="assets/rig/boy_leg_r.png?v=11" alt="" />
+                <img id="rig-player-torso" class="rig-part part-torso" src="assets/rig/boy_torso.png?v=11" alt="" />
                 <div class="arm-r-group">
-                  <img id="rig-player-arm-upper" class="rig-part part-arm-r-upper" src="assets/rig/boy_arm_r_upper.png" alt="" />
-                  <img id="rig-player-arm-lower" class="rig-part part-arm-r-lower" src="assets/rig/boy_arm_r_lower.png" alt="" />
+                  <img id="rig-player-arm-upper" class="rig-part part-arm-r-upper" src="assets/rig/boy_arm_r_upper.png?v=11" alt="" />
+                  <img id="rig-player-arm-lower" class="rig-part part-arm-r-lower" src="assets/rig/boy_arm_r_lower.png?v=11" alt="" />
                 </div>
-                <img id="rig-player-head" class="rig-part part-head" src="assets/rig/boy_head.png" alt="Protagonista" />
+                <img id="rig-player-head" class="rig-part part-head" src="assets/rig/boy_head.png?v=11" alt="Protagonista" />
               </div>
               <span id="player-tag" class="char-tag">Viajero</span>
             </button>
 
             <button id="char-chipy" class="stage-char chipy-pos" title="Hablar con Chipy">
               <div class="puppet puppet-chipy">
-                <img class="rig-part chipy-tail" src="assets/rig/chipy_tail.png" alt="" />
-                <img class="rig-part chipy-body" src="assets/rig/chipy_body.png" alt="" />
-                <img class="rig-part chipy-head" src="assets/rig/chipy_head.png" alt="Chipy la ardilla" />
+                <img class="rig-part chipy-tail" src="assets/rig/chipy_tail.png?v=11" alt="" />
+                <img class="rig-part chipy-body" src="assets/rig/chipy_body.png?v=11" alt="" />
+                <img class="rig-part chipy-head" src="assets/rig/chipy_head.png?v=11" alt="Chipy la ardilla" />
               </div>
               <span class="char-tag">Chipy</span>
             </button>
 
             <button id="char-arquimedes" class="stage-char arquimedes-pos hidden" title="Hablar con Maestro Arquímedes">
               <div class="puppet puppet-buho">
-                <img class="rig-part buho-cane" src="assets/rig/buho_cane.png" alt="" />
-                <img class="rig-part buho-body" src="assets/rig/buho_body.png" alt="" />
-                <img id="rig-buho-head" class="rig-part buho-head" src="assets/rig/buho_head.png" alt="Maestro Arquímedes" />
-                <img id="rig-buho-head-open" class="rig-part buho-head-open" src="assets/rig/buho_head_open.png" alt="" />
+                <img class="rig-part buho-cane" src="assets/rig/buho_cane.png?v=11" alt="" />
+                <img class="rig-part buho-body" src="assets/rig/buho_body.png?v=11" alt="" />
+                <img id="rig-buho-head" class="rig-part buho-head" src="assets/rig/buho_head.png?v=11" alt="Maestro Arquímedes" />
+                <img id="rig-buho-head-open" class="rig-part buho-head-open" src="assets/rig/buho_head_open.png?v=11" alt="" />
               </div>
               <span class="char-tag">Maestro Arquímedes</span>
             </button>
@@ -246,7 +254,7 @@
     <div id="modal-backpack" class="modal hidden">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>🎒 Tu Mochila</h2>
+          <h2 class="modal-title-with-icon"><img class="hud-icon-lg" src="assets/ui/icono_mochila.png" alt="" /> Tu Mochila</h2>
           <button class="btn-close" data-close="modal-backpack">✕</button>
         </div>
         <p class="modal-hint">Objetos que encontraste en el bosque. Algunos sirven ahora y otros guardan secretos para más adelante.</p>
@@ -258,7 +266,7 @@
     <div id="modal-journal" class="modal hidden">
       <div class="modal-card">
         <div class="modal-header">
-          <h2>📖 Libro del Claro — Maestro Arquímedes</h2>
+          <h2 class="modal-title-with-icon"><img class="hud-icon-lg" src="assets/ui/icono_libro.png" alt="" /> Libro del Claro — Maestro Arquímedes</h2>
           <button class="btn-close" data-close="modal-journal">✕</button>
         </div>
         <div id="journal-entries" class="journal-list"></div>
@@ -380,7 +388,7 @@
     </div>
   </div>
 
-  <script src="audio.js?v=10"></script>
-  <script src="game.js?v=10"></script>
+  <script src="audio.js?v=11"></script>
+  <script src="game.js?v=11"></script>
 </body>
 </html>

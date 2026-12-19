@@ -234,14 +234,40 @@ html, body {
   background: rgba(255, 253, 249, 0.92);
   border: 1.5px solid #cbbba0;
   border-radius: 9px;
-  padding: 5px 11px;
+  padding: 4px 10px;
   font-weight: 700;
   font-size: 0.84rem;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .hud-btn:hover {
   background: #efe7d6;
+}
+
+.hud-btn-icon {
+  padding: 4px 8px;
+}
+
+.hud-icon {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+}
+
+.hud-icon-lg {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.modal-title-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* PERSONAJES ARTICULADOS EN ESCENA */

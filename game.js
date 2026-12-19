@@ -119,12 +119,12 @@ function preloadExpressions() {
 
 function applyPlayerRig(avatar) {
   const prefix = avatar === 'girl' ? 'girl' : 'boy';
-  $('rig-player-leg-l').src = `assets/rig/${prefix}_leg_l.png`;
-  $('rig-player-leg-r').src = `assets/rig/${prefix}_leg_r.png`;
-  $('rig-player-torso').src = `assets/rig/${prefix}_torso.png`;
-  $('rig-player-arm-upper').src = `assets/rig/${prefix}_arm_r_upper.png`;
-  $('rig-player-arm-lower').src = `assets/rig/${prefix}_arm_r_lower.png`;
-  $('rig-player-head').src = `assets/rig/${prefix}_head.png`;
+  $('rig-player-leg-l').src = `assets/rig/${prefix}_leg_l.png?v=11`;
+  $('rig-player-leg-r').src = `assets/rig/${prefix}_leg_r.png?v=11`;
+  $('rig-player-torso').src = `assets/rig/${prefix}_torso.png?v=11`;
+  $('rig-player-arm-upper').src = `assets/rig/${prefix}_arm_r_upper.png?v=11`;
+  $('rig-player-arm-lower').src = `assets/rig/${prefix}_arm_r_lower.png?v=11`;
+  $('rig-player-head').src = `assets/rig/${prefix}_head.png?v=11`;
 }
 
 function getExprPath(charKey, mood) {
@@ -955,7 +955,9 @@ function init() {
   $('btn-audio').addEventListener('click', () => {
     window.NatureAudio?.init();
     const isMuted = window.NatureAudio?.toggleMute();
-    $('btn-audio').textContent = isMuted ? '🔇' : '🔊';
+    $('icon-audio').src = isMuted
+      ? 'assets/ui/icono_volumen_mute.png'
+      : 'assets/ui/icono_volumen.png';
   });
 
   // Pantalla completa real
