@@ -171,6 +171,7 @@ function openStoryScroll({ chapter, title, pages, finishLabel = 'Continuar', onC
   $('scroll-title').textContent = title;
   renderScrollPage(finishLabel);
   $('modal-scroll').classList.remove('hidden');
+  window.NatureAudio?.playSfx('paper');
 }
 
 function renderScrollPage(finishLabel = 'Continuar') {
@@ -349,6 +350,7 @@ function switchScene(targetScene) {
   player.style.transitionDuration = '0s';
 
   if (targetScene === 'claro_dia') {
+    window.NatureAudio?.setMode('day');
     bg.src = 'assets/fondos/escena_1_claro_dia.jpg';
     $('layer-claro-dia').classList.remove('hidden');
     chipy.classList.remove('hidden');
@@ -359,6 +361,7 @@ function switchScene(targetScene) {
     player.style.bottom = '20%';
     player.style.height = '36%';
   } else if (targetScene === 'compuerta_dia') {
+    window.NatureAudio?.setMode('gate');
     bg.src = 'assets/fondos/escena_2_compuerta_dia.jpg';
     $('layer-compuerta-dia').classList.remove('hidden');
     chipy.classList.add('hidden');
@@ -400,6 +403,7 @@ function switchScene(targetScene) {
       });
     }
   } else if (targetScene === 'cabana_interior') {
+    window.NatureAudio?.setMode('cabin');
     bg.src = 'assets/fondos/escena_2b_cabana_interior.jpg';
     $('layer-cabana-interior').classList.remove('hidden');
     chipy.classList.add('hidden');
@@ -427,6 +431,7 @@ function switchScene(targetScene) {
       });
     }
   } else if (targetScene === 'claro_noche') {
+    window.NatureAudio?.setMode('night');
     bg.src = 'assets/fondos/escena_3_claro_noche.jpg';
     $('layer-claro-noche').classList.remove('hidden');
     $('night-veil').classList.remove('hidden');
@@ -563,6 +568,7 @@ function inspectHotspot(hotspotId, itemId, note) {
   $('inspect-img').src = item.img;
   $('inspect-desc').textContent = `${item.desc} ${note}`;
   $('modal-inspect').classList.remove('hidden');
+  window.NatureAudio?.playSfx('chime');
 }
 
 function confirmStorePendingItem() {
@@ -660,6 +666,7 @@ function trySolveCircuit() {
   const c = state.circuit;
   if (c.leverCleared && c.solarPlaced && c.wirePlaced && c.switchOn && !c.solved) {
     c.solved = true;
+    window.NatureAudio?.playSfx('chime');
     $('circuit-feedback').textContent = '¡Circuito cerrado! El motor zumba suavemente y la compuerta se levanta dejando pasar el agua.';
     addJournal('Electricidad simple: Un circuito necesita fuente de energía, conductor y estar cerrado para que la corriente trabaje.');
     setTimeout(() => {
@@ -744,6 +751,7 @@ function collectNightOrb(orbId, btnId, lore) {
   }
   state.orbsCollected.add(orbId);
   $(btnId).classList.add('collected');
+  window.NatureAudio?.playSfx('orb');
   addJournal(`Orbe de Memoria (${state.orbsCollected.size}/3): ${lore}`);
   $('hud-objective').textContent =
     state.orbsCollected.size === 3
@@ -942,6 +950,13 @@ function init() {
     $('dialogue-box').classList.add('hidden');
   });
 
+  // Botón de sonido ambiental (silenciar / activar)
+  $('btn-audio').addEventListener('click', () => {
+    window.NatureAudio?.init();
+    const isMuted = window.NatureAudio?.toggleMute();
+    $('btn-audio').textContent = isMuted ? '🔇' : '🔊';
+  });
+
   // Pantalla completa real
   $('btn-fullscreen').addEventListener('click', () => {
     if (!document.fullscreenElement) {
@@ -955,6 +970,7 @@ function init() {
   $('btn-scroll-prev').addEventListener('click', () => {
     if (scrollIndex > 0) {
       scrollIndex -= 1;
+      window.NatureAudio?.playSfx('paper');
       renderScrollPage($('btn-scroll-next').textContent);
     }
   });
@@ -962,6 +978,7 @@ function init() {
   $('btn-scroll-next').addEventListener('click', () => {
     if (scrollIndex < scrollPages.length - 1) {
       scrollIndex += 1;
+      window.NatureAudio?.playSfx('paper');
       renderScrollPage(scrollOnComplete ? 'Continuar' : 'Cerrar pergamino');
     } else {
       $('modal-scroll').classList.add('hidden');
@@ -990,6 +1007,8 @@ function init() {
 
   // Inicio del juego (clic o Enter en el nombre)
   function startAdventure() {
+    window.NatureAudio?.init();
+    window.NatureAudio?.setMode('day');
     const rawName = $('player-name-input').value.trim();
     state.playerName = rawName || (state.avatar === 'girl' ? 'Viajera' : 'Viajero');
     applyPlayerRig(state.avatar);
@@ -1049,6 +1068,7 @@ function init() {
       if (state.cabinUnlocked) return;
       const idx = parseInt(btn.dataset.dial, 10);
       state.cabinDials[idx] = (state.cabinDials[idx] + 1) % DIAL_SYMBOLS.length;
+      window.NatureAudio?.playSfx('click');
       renderCabinDials();
 
       // Orden correcto: ☀️ (0) -> 💧 (1) -> 🌱 (2) -> 🌳 (3)
@@ -1059,6 +1079,7 @@ function init() {
         state.cabinDials[3] === 3
       ) {
         state.cabinUnlocked = true;
+        window.NatureAudio?.playSfx('chime');
         renderCabinDials();
         $('cabin-door-feedback').textContent = '¡Clac! El pasador de madera se destrabó. Entrando a la cabaña...';
         addJournal('Cabaña del Guardabosques: Destrabaste la puerta ordenando el ciclo de vida del bosque (Sol → Agua → Brote → Árbol).');
