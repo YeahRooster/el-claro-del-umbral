@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>El Claro del Umbral — Capítulo 1</title>
   <link rel="icon" href="data:," />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <div id="app">
@@ -119,10 +119,8 @@
               <img src="assets/objetos/semilla.png" alt="" />
             </button>
 
-            <!-- Salida por el sendero hacia Escena 2 (La Compuerta) -->
-            <button class="path-portal" id="exit-to-compuerta" style="left: 48%; top: 47%;">
-              <span>↗ Sendero al arroyo</span>
-            </button>
+            <!-- Salida invisible sobre el sendero del fondo hacia Escena 2 (sin cartel de texto) -->
+            <button class="path-hidden-zone" id="exit-to-compuerta" style="left: 48%; top: 47%; width: 13%; height: 15%;" aria-label="Seguir el sendero hacia el arroyo"></button>
           </div>
 
           <!-- ESCENA 2 (DÍA): LA COMPUERTA Y PUESTO DEL GUARDABOSQUES -->
@@ -382,7 +380,7 @@
     </div>
   </div>
 
-  <script src="audio.js?v=9"></script>
-  <script src="game.js?v=9"></script>
+  <script src="audio.js?v=10"></script>
+  <script src="game.js?v=10"></script>
 </body>
 </html>

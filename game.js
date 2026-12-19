@@ -918,6 +918,7 @@ function setupClickToWalk() {
       e.target.closest('.hotspot') ||
       e.target.closest('.scene-object') ||
       e.target.closest('.path-portal') ||
+      e.target.closest('.path-hidden-zone') ||
       e.target.closest('.gate-hit-area') ||
       e.target.closest('.night-orb-target') ||
       e.target.closest('.tree-altar-target') ||

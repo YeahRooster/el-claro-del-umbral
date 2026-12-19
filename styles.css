@@ -628,6 +628,16 @@ html, body {
 }
 
 /* PORTALES DE SENDERO ENTRE ESCENAS */
+.path-hidden-zone {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: default;
+}
+
 .path-portal {
   position: absolute;
   transform: translate(-50%, -50%);
