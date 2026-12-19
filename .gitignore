@@ -1,0 +1,8 @@
+# Archivos temporales del sistema y Python
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+.vercel
+*~

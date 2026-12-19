@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>El Claro del Umbral — Capítulo 1</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css?v=8" />
+</head>
+<body>
+  <div id="app">
+    <!-- PANTALLA DE INICIO / PERSONALIZACIÓN -->
+    <section id="screen-start" class="screen active">
+      <div class="start-backdrop"></div>
+      <div class="start-card">
+        <p class="eyebrow">Aventura Ilustrada · Capítulo 1</p>
+        <h1>El Claro del Umbral</h1>
+        <p class="subtitle">Una historia de misterio, naturaleza, lógica, filosofía y luces mágicas.</p>
+
+        <div class="form-group">
+          <label for="player-name-input">¿Cómo te llamás?</label>
+          <input id="player-name-input" type="text" maxlength="20" placeholder="Escribí tu nombre..." autocomplete="off" />
+        </div>
+
+        <div class="form-group">
+          <label>Elegí tu personaje:</label>
+          <div class="avatar-grid">
+            <button type="button" class="avatar-option selected" data-avatar="boy">
+              <img src="assets/personaje_base.png" alt="Protagonista chico" />
+              <span>Viajero</span>
+            </button>
+            <button type="button" class="avatar-option" data-avatar="girl">
+              <img src="assets/personaje_femenino.png" alt="Protagonista chica" />
+              <span>Viajera</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="btn-start-game" class="btn-primary">Comenzar la aventura</button>
+      </div>
+    </section>
+
+    <!-- PANTALLA PRINCIPAL INMERSIVA (PANTALLA COMPLETA) -->
+    <section id="screen-game" class="screen">
+      <div class="viewport-frame">
+        <main id="stage" class="stage">
+          <img id="stage-bg" src="assets/fondos/escena_1_claro_dia.jpg" alt="Escenario del bosque" />
+
+          <!-- Barra superior flotante -->
+          <header class="hud-top">
+            <div class="hud-left">
+              <span id="hud-scene-badge" class="badge">☀️ El Claro del Umbral · Día</span>
+              <span id="hud-objective" class="objective-text">Objetivo: Explorá el claro</span>
+            </div>
+            <div class="hud-actions">
+              <button id="btn-story" class="hud-btn" title="Leer pergamino de la historia">📜 Historia</button>
+              <button id="btn-journal" class="hud-btn" title="Libro del Maestro Arquímedes">📖 Libro</button>
+              <button id="btn-backpack" class="hud-btn" title="Abrir Mochila">🎒 Mochila (<span id="backpack-count">0</span>)</button>
+              <button id="btn-fullscreen" class="hud-btn" title="Pantalla completa">⛶</button>
+            </div>
+          </header>
+
+          <!-- Capa de oscuridad + foco del farol (solo noche) -->
+          <div id="night-veil" class="night-veil hidden"></div>
+
+          <!-- Orbes mágicos flotantes (solo noche) -->
+          <div id="orbs-layer" class="orbs-layer hidden"></div>
+
+          <!-- Personajes articulados en escena -->
+          <div id="stage-characters" class="stage-characters">
+            <button id="char-player" class="stage-char player-pos" title="Vos">
+              <div id="player-puppet" class="puppet puppet-human">
+                <img id="rig-player-leg-l" class="rig-part part-leg-l" src="assets/rig/boy_leg_l.png" alt="" />
+                <img id="rig-player-leg-r" class="rig-part part-leg-r" src="assets/rig/boy_leg_r.png" alt="" />
+                <img id="rig-player-torso" class="rig-part part-torso" src="assets/rig/boy_torso.png" alt="" />
+                <div class="arm-r-group">
+                  <img id="rig-player-arm-upper" class="rig-part part-arm-r-upper" src="assets/rig/boy_arm_r_upper.png" alt="" />
+                  <img id="rig-player-arm-lower" class="rig-part part-arm-r-lower" src="assets/rig/boy_arm_r_lower.png" alt="" />
+                </div>
+                <img id="rig-player-head" class="rig-part part-head" src="assets/rig/boy_head.png" alt="Protagonista" />
+              </div>
+              <span id="player-tag" class="char-tag">Viajero</span>
+            </button>
+
+            <button id="char-chipy" class="stage-char chipy-pos" title="Hablar con Chipy">
+              <div class="puppet puppet-chipy">
+                <img class="rig-part chipy-tail" src="assets/rig/chipy_tail.png" alt="" />
+                <img class="rig-part chipy-body" src="assets/rig/chipy_body.png" alt="" />
+                <img class="rig-part chipy-head" src="assets/rig/chipy_head.png" alt="Chipy la ardilla" />
+              </div>
+              <span class="char-tag">Chipy</span>
+            </button>
+
+            <button id="char-arquimedes" class="stage-char arquimedes-pos hidden" title="Hablar con Maestro Arquímedes">
+              <div class="puppet puppet-buho">
+                <img class="rig-part buho-cane" src="assets/rig/buho_cane.png" alt="" />
+                <img class="rig-part buho-body" src="assets/rig/buho_body.png" alt="" />
+                <img id="rig-buho-head" class="rig-part buho-head" src="assets/rig/buho_head.png" alt="Maestro Arquímedes" />
+                <img id="rig-buho-head-open" class="rig-part buho-head-open" src="assets/rig/buho_head_open.png" alt="" />
+              </div>
+              <span class="char-tag">Maestro Arquímedes</span>
+            </button>
+          </div>
+
+          <!-- ESCENA 1 (DÍA): EL CLARO DEL UMBRAL -->
+          <div id="layer-claro-dia" class="hotspots-layer">
+            <!-- Objetos camuflados sin texto -->
+            <button class="scene-object" id="hs-rama" style="left: 86%; top: 82%; width: 5.2%; transform: translate(-50%, -50%) rotate(-8deg);" aria-label="Rama en el pasto">
+              <img src="assets/objetos/rama.png" alt="" />
+            </button>
+            <button class="scene-object deep-camo" id="hs-cable" style="left: 59.8%; top: 53.2%; width: 2.3%; transform: translate(-50%, -50%) rotate(15deg);" aria-label="Objeto dentro del tronco hueco">
+              <img src="assets/objetos/cable.png" alt="" />
+            </button>
+            <button class="scene-object" id="hs-farol" style="left: 17%; top: 61%; width: 3.1%;" aria-label="Objeto junto a las raíces">
+              <img src="assets/objetos/farol.png" alt="" />
+            </button>
+            <button class="scene-object" id="hs-semilla" style="left: 70.2%; top: 56.8%; width: 1.85%; transform: translate(-50%, -50%) rotate(-12deg);" aria-label="Semilla entre los hongos">
+              <img src="assets/objetos/semilla.png" alt="" />
+            </button>
+
+            <!-- Salida por el sendero hacia Escena 2 (La Compuerta) -->
+            <button class="path-portal" id="exit-to-compuerta" style="left: 48%; top: 47%;">
+              <span>↗ Sendero al arroyo</span>
+            </button>
+          </div>
+
+          <!-- ESCENA 2 (DÍA): LA COMPUERTA Y PUESTO DEL GUARDABOSQUES -->
+          <div id="layer-compuerta-dia" class="hotspots-layer hidden">
+            <!-- Celda solar muy camuflada junto a la pared/helechos de la cabaña -->
+            <button class="scene-object deep-camo" id="hs-celda" style="left: 22.8%; top: 49.5%; width: 2.8%; transform: translate(-50%, -50%) rotate(-14deg);" aria-label="Objeto apoyado en la cabaña">
+              <img src="assets/objetos/celda.png" alt="" />
+            </button>
+            <!-- Llave antigua (objeto misterioso para capítulos futuros) -->
+            <button class="scene-object deep-camo" id="hs-llave" style="left: 11.4%; top: 61.5%; width: 2.0%; transform: translate(-50%, -50%) rotate(38deg);" aria-label="Objeto metálico entre raíces">
+              <img src="assets/objetos/llave.png" alt="" />
+            </button>
+
+            <!-- Puerta de la cabaña del guardabosques (trabada inicialmente) -->
+            <button class="gate-hit-area" id="hs-cabin-door" style="left: 33%; top: 46%; width: 5.5%; height: 15%;" title="Inspeccionar puerta de la cabaña" aria-label="Puerta de la cabaña"></button>
+
+            <!-- Caja eléctrica real dibujada sobre el poste junto a la compuerta -->
+            <button class="gate-hit-area" id="hs-compuerta" style="left: 46%; top: 61%; width: 5.5%; height: 12%;" title="Inspeccionar caja eléctrica de la compuerta" aria-label="Caja eléctrica de la compuerta"></button>
+
+            <!-- Regreso al Claro -->
+            <button class="path-portal" id="exit-to-claro" style="left: 11%; top: 75%;">
+              <span>↙ Volver al Claro</span>
+            </button>
+          </div>
+
+          <!-- ESCENA 2B: INTERIOR DE LA CABAÑA DEL GUARDABOSQUES -->
+          <div id="layer-cabana-interior" class="hotspots-layer hidden">
+            <!-- Objetos útiles escondidos para futuros capítulos (sin texto) -->
+            <button class="scene-object deep-camo" id="hs-lupa" style="left: 63.5%; top: 62%; width: 3.4%; transform: translate(-50%, -50%) rotate(22deg);" aria-label="Lupa sobre la mesa">
+              <img src="assets/objetos/lupa.png" alt="" />
+            </button>
+            <button class="scene-object deep-camo" id="hs-brujula" style="left: 78.5%; top: 53.5%; width: 2.5%; transform: translate(-50%, -50%) rotate(-10deg);" aria-label="Brújula junto a la ventana">
+              <img src="assets/objetos/brujula.png" alt="" />
+            </button>
+            <button class="scene-object deep-camo" id="hs-mapa" style="left: 55.2%; top: 30.8%; width: 4.1%; transform: translate(-50%, -50%) rotate(-5deg);" aria-label="Mapa enrollado en la repisa">
+              <img src="assets/objetos/mapa.png" alt="" />
+            </button>
+
+            <!-- Diario abierto sobre la mesa (abre Pergamino del Guardabosques) -->
+            <button class="gate-hit-area" id="hs-ranger-diary" style="left: 70.5%; top: 60.5%; width: 7.5%; height: 6.5%;" title="Leer diario viejo sobre la mesa" aria-label="Diario del guardabosques"></button>
+
+            <!-- Puerta de salida de vuelta a la Compuerta -->
+            <button class="path-portal" id="exit-cabin-to-compuerta" style="left: 17%; top: 48%;">
+              <span>↙ Salir de la cabaña</span>
+            </button>
+          </div>
+
+          <!-- ESCENA 3 (NOCHE): EL CLARO MÁGICO (SIN TEXTOS — PUROS ORBES Y ALTAR DEL ÁRBOL) -->
+          <div id="layer-claro-noche" class="hotspots-layer hidden">
+            <!-- 3 Orbes de Memoria visuales (solo se revelan con la luz del farol) -->
+            <button class="night-orb-target" id="hs-orb-1" style="left: 13%; top: 75%;" aria-label="Orbe de Memoria del Musgo"></button>
+            <button class="night-orb-target" id="hs-orb-2" style="left: 47%; top: 61%;" aria-label="Orbe de Memoria del Arroyo"></button>
+            <button class="night-orb-target" id="hs-orb-3" style="left: 85%; top: 73%;" aria-label="Orbe de Memoria del Viento"></button>
+
+            <!-- Semilla luminosa de respaldo por si el jugador no la encontró de día -->
+            <button class="scene-object deep-camo" id="hs-semilla-noche" style="left: 37%; top: 70%; width: 1.9%;" aria-label="Semilla brillante junto al arroyo">
+              <img src="assets/objetos/semilla.png" alt="" />
+            </button>
+
+            <!-- Hueco del Árbol Antiguo (sin texto, espiral luminosa interactiva) -->
+            <button class="tree-altar-target" id="hs-tree-altar" style="left: 65.5%; top: 51%;" aria-label="Hueco luminoso del árbol antiguo"></button>
+
+            <!-- Regreso al puesto por si le faltó la llave antigua -->
+            <button class="path-portal" id="exit-night-to-compuerta" style="left: 12%; top: 86%;">
+              <span>↙ Volver al Puesto</span>
+            </button>
+          </div>
+
+          <!-- Caja de diálogo flotante en la base -->
+          <footer id="dialogue-box" class="dialogue-box">
+            <button id="btn-hide-dialogue" class="dialogue-close-btn" title="Ocultar diálogo">✕</button>
+            <div id="dialogue-portrait-wrap" class="dialogue-portrait hidden">
+              <img id="dialogue-portrait" src="" alt="Retrato" />
+            </div>
+            <div class="dialogue-content">
+              <div id="dialogue-speaker" class="dialogue-speaker">Narrador</div>
+              <p id="dialogue-text" class="dialogue-text"></p>
+              <div id="dialogue-choices" class="dialogue-choices"></div>
+            </div>
+          </footer>
+        </main>
+      </div>
+    </section>
+
+    <!-- MODAL PERGAMINO NARRATIVO -->
+    <div id="modal-scroll" class="modal hidden">
+      <div class="parchment-scroll">
+        <div class="scroll-roller top"></div>
+        <div class="scroll-paper">
+          <p id="scroll-chapter" class="scroll-eyebrow">Prólogo · Crónica del Umbral</p>
+          <h2 id="scroll-title">El Otro Lado de las Raíces</h2>
+          <div id="scroll-body" class="scroll-body"></div>
+          <div class="scroll-footer">
+            <span id="scroll-page-indicator" class="scroll-page">Página 1 de 3</span>
+            <div class="scroll-nav">
+              <button id="btn-scroll-prev" class="choice-btn hidden">← Anterior</button>
+              <button id="btn-scroll-next" class="btn-primary scroll-next-btn">Siguiente →</button>
+            </div>
+          </div>
+        </div>
+        <div class="scroll-roller bottom"></div>
+      </div>
+    </div>
+
+    <!-- MODAL INSPECCIÓN DE OBJETO ENCONTRADO -->
+    <div id="modal-inspect" class="modal hidden">
+      <div class="modal-card inspect-card">
+        <div class="modal-header">
+          <h2 id="inspect-title">Objeto encontrado</h2>
+          <button id="btn-close-inspect" class="btn-close" aria-label="Guardar y cerrar">✕</button>
+        </div>
+        <div class="inspect-body">
+          <div class="inspect-art">
+            <img id="inspect-img" src="" alt="Objeto en detalle" />
+          </div>
+          <p id="inspect-desc" class="inspect-desc"></p>
+        </div>
+        <button id="btn-store-item" class="btn-primary">Guardar en la mochila</button>
+      </div>
+    </div>
+
+    <!-- MODAL MOCHILA -->
+    <div id="modal-backpack" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>🎒 Tu Mochila</h2>
+          <button class="btn-close" data-close="modal-backpack">✕</button>
+        </div>
+        <p class="modal-hint">Objetos que encontraste en el bosque. Algunos sirven ahora y otros guardan secretos para más adelante.</p>
+        <div id="backpack-items" class="backpack-grid"></div>
+      </div>
+    </div>
+
+    <!-- MODAL LIBRO DEL MAESTRO ARQUÍMEDES -->
+    <div id="modal-journal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>📖 Libro del Claro — Maestro Arquímedes</h2>
+          <button class="btn-close" data-close="modal-journal">✕</button>
+        </div>
+        <div id="journal-entries" class="journal-list"></div>
+      </div>
+    </div>
+
+    <!-- MODAL PUZLE CIRCUITO ELÉCTRICO -->
+    <div id="modal-circuit" class="modal hidden">
+      <div class="modal-card circuit-card">
+        <div class="modal-header">
+          <h2>⚙️ Caja Eléctrica de la Compuerta</h2>
+          <button class="btn-close" data-close="modal-circuit">✕</button>
+        </div>
+        <p class="modal-hint">
+          Para abrir la compuerta del antiguo puesto, la corriente debe recorrer un <strong>circuito cerrado</strong> completo.
+        </p>
+
+        <div class="circuit-board">
+          <div class="circuit-node" id="node-lever">
+            <span class="node-icon">🌿</span>
+            <strong>1. Palanca trabada</strong>
+            <span id="status-lever" class="node-status">Atascada con hojas</span>
+            <button id="btn-fix-lever" class="btn-small">Usar Rama</button>
+          </div>
+          <div class="circuit-arrow">→</div>
+          <div class="circuit-node" id="node-solar">
+            <span class="node-icon">☀️</span>
+            <strong>2. Celda Solar</strong>
+            <span id="status-solar" class="node-status">Falta fuente de energía</span>
+            <button id="btn-place-solar" class="btn-small">Colocar Celda</button>
+          </div>
+          <div class="circuit-arrow">→</div>
+          <div class="circuit-node" id="node-wire">
+            <span class="node-icon">➰</span>
+            <strong>3. Cable de Cobre</strong>
+            <span id="status-wire" class="node-status">Circuito abierto</span>
+            <button id="btn-place-wire" class="btn-small">Conectar Cable</button>
+          </div>
+          <div class="circuit-arrow">→</div>
+          <div class="circuit-node" id="node-switch">
+            <span class="node-icon">🔘</span>
+            <strong>4. Interruptor</strong>
+            <span id="status-switch" class="node-status">Apagado</span>
+            <button id="btn-toggle-switch" class="btn-small">Encender</button>
+          </div>
+        </div>
+
+        <div id="circuit-feedback" class="circuit-feedback">
+          Revisá qué piezas tenés en la mochila para completar el circuito.
+        </div>
+      </div>
+    </div>
+    <!-- MODAL PUZLE PUERTA TRABADA DE LA CABAÑA -->
+    <div id="modal-cabin-door" class="modal hidden">
+      <div class="modal-card circuit-card">
+        <div class="modal-header">
+          <h2>🚪 Puerta Trabada de la Cabaña</h2>
+          <button class="btn-close" data-close="modal-cabin-door">✕</button>
+        </div>
+        <p class="modal-hint">
+          La puerta tiene un viejo pasador de madera con cuatro discos giratorios. Al costado hay una nota tallada:<br />
+          <em>“Para abrir el refugio del bosque, ordená el ciclo que sostiene la vida: de la luz que despierta, al agua que nutre, al brote que nace, hasta el árbol que da sombra.”</em>
+        </p>
+
+        <div class="dial-row">
+          <button class="dial-btn" id="dial-0" data-dial="0">🌳</button>
+          <span class="circuit-arrow">→</span>
+          <button class="dial-btn" id="dial-1" data-dial="1">🌱</button>
+          <span class="circuit-arrow">→</span>
+          <button class="dial-btn" id="dial-2" data-dial="2">☀️</button>
+          <span class="circuit-arrow">→</span>
+          <button class="dial-btn" id="dial-3" data-dial="3">💧</button>
+        </div>
+
+        <div id="cabin-door-feedback" class="circuit-feedback">
+          Hacé clic en cada disco para girar los símbolos y destrabar el pasador.
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL PUZLE DEL ÁRBOL ANTIGUO (ESCENA NOCTURNA) -->
+    <div id="modal-tree-puzzle" class="modal hidden">
+      <div class="modal-card circuit-card">
+        <div class="modal-header">
+          <h2>🌳 Cavidad del Árbol Antiguo</h2>
+          <button class="btn-close" data-close="modal-tree-puzzle">✕</button>
+        </div>
+        <p class="modal-hint">
+          En el corazón del tronco antiguo hay un viejo sello de bronce tallado con hojas y una cavidad vacía que espera luz y vida nueva.
+        </p>
+
+        <div class="circuit-board">
+          <div class="circuit-node" id="tree-step-key">
+            <img class="tree-step-icon" src="assets/objetos/llave.png" alt="Llave" />
+            <strong>1. Sello de Bronce</strong>
+            <span id="status-tree-key" class="node-status">Cerrado con llave antigua</span>
+            <button id="btn-use-key" class="btn-small">Usar Llave</button>
+          </div>
+          <div class="circuit-arrow">→</div>
+          <div class="circuit-node" id="tree-step-seed">
+            <img class="tree-step-icon" src="assets/objetos/semilla.png" alt="Semilla" />
+            <strong>2. Cavidad Viva</strong>
+            <span id="status-tree-seed" class="node-status">Esperando una semilla</span>
+            <button id="btn-use-seed" class="btn-small">Plantar Semilla</button>
+          </div>
+          <div class="circuit-arrow">→</div>
+          <div class="circuit-node" id="tree-step-orbs">
+            <span class="node-icon">✨</span>
+            <strong>3. Orbes de Memoria</strong>
+            <span id="status-tree-orbs" class="node-status">0 / 3 reunidos</span>
+            <button id="btn-channel-orbs" class="btn-small">Despertar Árbol</button>
+          </div>
+        </div>
+
+        <div id="tree-puzzle-feedback" class="circuit-feedback">
+          Explorá la noche con tu farol y usá los objetos antiguos que guardaste en tu mochila.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js?v=8"></script>
+</body>
+</html>
