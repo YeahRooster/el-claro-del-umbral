@@ -15,7 +15,11 @@ var state := {
 	"player_name": "Viajero",
 	"avatar": "boy",
 	"phase": "day", # "day" | "night" | "complete"
-	"scene": "claro_dia", # "claro_dia" | "compuerta_dia" | "cabana_interior" | "claro_noche"
+	"time_of_day": "day", # "day" | "night" (persistent across ALL scenes!)
+	"water_restored": false,
+	"seen_water_in_claro": false,
+	"transitioning_time": false,
+	"scene": "claro", # "claro" | "compuerta" | "cabana"
 	"met_chipy": false,
 	"met_arquimedes": false,
 	"visited_compuerta": false,
@@ -94,11 +98,9 @@ const ITEMS := {
 var audio: NatureAudio
 var world_root: Node2D
 var bg_sprite: Sprite2D
-var water_poly_gate: Polygon2D
-var water_mat_gate: ShaderMaterial
-var water_poly_claro: Polygon2D
-var water_mat_claro: ShaderMaterial
-var gate_plank_sprite: Sprite2D
+var bg_water_mat: ShaderMaterial
+var tex_compuerta_cerrada: Texture2D
+var cabin_desk_light: PointLight2D
 var ambient_vfx: AmbientVFX
 var hotspots_root: Node2D
 var chars_root: Node2D
@@ -204,65 +206,19 @@ func _build_world() -> void:
 	world_root.visible = false
 	add_child(world_root)
 
+	tex_compuerta_cerrada = load("res://assets/fondos/escena_2_compuerta_dia.jpg")
+	var water_shader: Shader = load("res://shaders/water_stream.gdshader")
+	bg_water_mat = ShaderMaterial.new()
+	bg_water_mat.shader = water_shader
+	bg_water_mat.set_shader_parameter("closed_tex", tex_compuerta_cerrada)
+	bg_water_mat.set_shader_parameter("scene_kind", 0)
+	bg_water_mat.set_shader_parameter("gate_lift", 0.0)
+	bg_water_mat.set_shader_parameter("stream_flow", 0.0)
+
 	bg_sprite = Sprite2D.new()
 	bg_sprite.centered = false
-	_set_bg_texture("res://assets/fondos/escena_1_claro_dia.jpg")
+	_set_bg_texture("res://assets/fondos/escena_1_claro_seco_dia.jpg")
 	world_root.add_child(bg_sprite)
-
-	# Shader Water Polygons (Scene 2 Sluice Gate stream & Scene 1 Restored stream)
-	var water_shader: Shader = load("res://shaders/water_stream.gdshader")
-
-	water_mat_gate = ShaderMaterial.new()
-	water_mat_gate.shader = water_shader
-	water_mat_gate.set_shader_parameter("flow_progress", 0.0)
-
-	water_poly_gate = Polygon2D.new()
-	water_poly_gate.material = water_mat_gate
-	water_poly_gate.polygon = PackedVector2Array([
-		Vector2(1050, 845), Vector2(1245, 815),
-		Vector2(1620, 965), Vector2(1855, 1080),
-		Vector2(1190, 1080), Vector2(1035, 920)
-	])
-	water_poly_gate.uv = PackedVector2Array([
-		Vector2(0.0, 0.2), Vector2(0.0, 0.8),
-		Vector2(0.65, 0.95), Vector2(1.0, 0.95),
-		Vector2(1.0, 0.05), Vector2(0.25, 0.05)
-	])
-	water_poly_gate.visible = false
-	world_root.add_child(water_poly_gate)
-
-	water_mat_claro = ShaderMaterial.new()
-	water_mat_claro.shader = water_shader
-	water_mat_claro.set_shader_parameter("flow_progress", 0.0)
-
-	water_poly_claro = Polygon2D.new()
-	water_poly_claro.material = water_mat_claro
-	water_poly_claro.polygon = PackedVector2Array([
-		Vector2(965, 595), Vector2(1015, 600),
-		Vector2(935, 675), Vector2(1145, 730),
-		Vector2(1385, 810), Vector2(1185, 835),
-		Vector2(860, 725), Vector2(825, 650)
-	])
-	water_poly_claro.uv = PackedVector2Array([
-		Vector2(0.0, 0.25), Vector2(0.0, 0.75),
-		Vector2(0.35, 0.80), Vector2(0.68, 0.88),
-		Vector2(1.0, 0.88), Vector2(1.0, 0.15),
-		Vector2(0.50, 0.15), Vector2(0.22, 0.18)
-	])
-	water_poly_claro.visible = false
-	world_root.add_child(water_poly_claro)
-
-	# Movable wooden sluice gate plank in Scene 2
-	gate_plank_sprite = Sprite2D.new()
-	var plank_tex: Texture2D = load("res://assets/vfx/compuerta_madera.png")
-	gate_plank_sprite.texture = plank_tex
-	gate_plank_sprite.centered = false
-	# Scale to match 1920x1080 background coordinates
-	var bg_sz := bg_sprite.texture.get_size()
-	gate_plank_sprite.scale = Vector2(VIEW_W / bg_sz.x, VIEW_H / bg_sz.y)
-	gate_plank_sprite.position = Vector2(VIEW_W * 0.544, VIEW_H * 0.645)
-	gate_plank_sprite.visible = false
-	world_root.add_child(gate_plank_sprite)
 
 	hotspots_root = Node2D.new()
 	world_root.add_child(hotspots_root)
@@ -315,10 +271,19 @@ func _build_world() -> void:
 	grad_tex.fill_from = Vector2(0.5, 0.5)
 	grad_tex.fill_to = Vector2(0.5, 0.0)
 	lantern_light.texture = grad_tex
-	lantern_light.texture_scale = 1.45
+	lantern_light.texture_scale = 1.55
 	lantern_light.energy = 1.65
 	lantern_light.visible = false
 	world_root.add_child(lantern_light)
+
+	# Cozy warm desk lantern light inside the Ranger Cabin at night
+	cabin_desk_light = PointLight2D.new()
+	cabin_desk_light.texture = grad_tex
+	cabin_desk_light.texture_scale = 1.25
+	cabin_desk_light.energy = 1.15
+	cabin_desk_light.position = Vector2(1665, 585)
+	cabin_desk_light.visible = false
+	world_root.add_child(cabin_desk_light)
 
 	_rebuild_scene_hotspots()
 
@@ -329,13 +294,14 @@ func _set_bg_texture(path: String) -> void:
 	bg_sprite.scale = Vector2(VIEW_W / sz.x, VIEW_H / sz.y)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not world_root.visible or _any_modal_open():
+	if not world_root.visible or _any_modal_open() or state["transitioning_time"]:
 		return
 
-	if event is InputEventMouseMotion and state["scene"] == "claro_noche" and state["lantern_equipped"]:
+	if event is InputEventMouseMotion and state["time_of_day"] == "night" and state["lantern_equipped"]:
 		var mp: Vector2 = get_global_mouse_position()
 		lantern_light.position = mp
-		_update_night_reveals(mp)
+		if state["scene"] == "claro":
+			_update_night_reveals(mp)
 
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var mp: Vector2 = get_global_mouse_position()
@@ -362,9 +328,9 @@ func _any_modal_open() -> bool:
 
 func _clamp_walk_point(mp: Vector2) -> Vector2:
 	var sc: String = state["scene"]
-	if sc == "cabana_interior":
+	if sc == "cabana":
 		return Vector2(clampf(mp.x, 380.0, 1050.0), clampf(mp.y, 810.0, 955.0))
-	elif sc == "compuerta_dia":
+	elif sc == "compuerta":
 		var x := clampf(mp.x, 340.0, 810.0)
 		var t := (x - 340.0) / (810.0 - 340.0)
 		var min_y := lerpf(795.0, 650.0, t)
@@ -382,11 +348,10 @@ func _clamp_walk_point(mp: Vector2) -> Vector2:
 
 func _compute_depth_height(pos_y: float) -> float:
 	var sc: String = state["scene"]
-	if sc == "cabana_interior":
+	if sc == "cabana":
 		var t := clampf((pos_y - 810.0) / 145.0, 0.0, 1.0)
 		return lerpf(420.0, 495.0, t)
-	elif sc == "compuerta_dia":
-		# Proportional to cabin doorway (~175px) up at y=650, larger (315px) in foreground y=915
+	elif sc == "compuerta":
 		var t := clampf((pos_y - 650.0) / 265.0, 0.0, 1.0)
 		return lerpf(178.0, 315.0, t)
 	else:
@@ -418,25 +383,42 @@ func _rebuild_scene_hotspots() -> void:
 	tree_altar_btn = null
 
 	var sc: String = state["scene"]
-	if sc == "claro_dia":
-		_add_hidden_object("rama", Vector2(1650, 886), 98.0, -8.0, false)
-		_add_hidden_object("cable", Vector2(1148, 574), 44.0, 15.0, true)
-		_add_hidden_object("farol", Vector2(326, 658), 58.0, 0.0, false)
-		_add_hidden_object("semilla", Vector2(1348, 613), 36.0, -12.0, false)
-		# Invisible natural trail zone leading upstream to Scene 2 (no text banner!)
-		_add_invisible_zone(Vector2(920, 505), Vector2(250, 165), false, func() -> void:
-			player_puppet.walk_to(Vector2(920, 838), _compute_depth_height(838.0), func() -> void:
-				_switch_scene("compuerta_dia")
+	var is_night: bool = (state["time_of_day"] == "night")
+
+	if sc == "claro":
+		if not is_night:
+			_add_hidden_object("rama", Vector2(1650, 886), 98.0, -8.0, false)
+			_add_hidden_object("cable", Vector2(1148, 574), 44.0, 15.0, true)
+			_add_hidden_object("farol", Vector2(326, 658), 58.0, 0.0, false)
+			_add_hidden_object("semilla", Vector2(1348, 613), 36.0, -12.0, false)
+			# Invisible natural trail zone leading upstream to Scene 2 (no text banner!)
+			_add_invisible_zone(Vector2(920, 505), Vector2(250, 165), false, func() -> void:
+				player_puppet.walk_to(Vector2(920, 838), _compute_depth_height(838.0), func() -> void:
+					_switch_scene("compuerta")
+				)
 			)
-		)
-	elif sc == "compuerta_dia":
+		else:
+			if not (state["inventory"] as Array).has("farol"):
+				_add_hidden_object("farol", Vector2(326, 658), 58.0, 0.0, false)
+			if not (state["inventory"] as Array).has("semilla"):
+				_add_hidden_object("semilla", Vector2(710, 756), 36.0, 0.0, true)
+			_add_night_orb("o1", Vector2(250, 810), "Este orbe guarda el recuerdo del musgo húmedo despertando junto a las raíces.")
+			_add_night_orb("o2", Vector2(902, 658), "El agua recién liberada reflejó este orbe: cada arroyo conecta todo el bosque.")
+			_add_night_orb("o3", Vector2(1630, 788), "Un orbe tibio que flota en silencio, lejos del resplandor de la ciudad.")
+			_add_tree_altar(Vector2(1258, 550))
+			_add_portal_pill("<< Ir al Puesto", Vector2(230, 928), func() -> void:
+				player_puppet.walk_to(Vector2(330, 835), _compute_depth_height(835.0), func() -> void:
+					_switch_scene("compuerta")
+				)
+			)
+	elif sc == "compuerta":
 		_add_hidden_object("celda", Vector2(438, 534), 54.0, -14.0, true)
 		_add_hidden_object("llave", Vector2(220, 664), 38.0, 38.0, true)
 		# Cabin Door
 		_add_invisible_zone(Vector2(634, 496), Vector2(108, 165), true, func() -> void:
 			player_puppet.walk_to(Vector2(655, 670), _compute_depth_height(670.0), func() -> void:
 				if state["cabin_unlocked"]:
-					_switch_scene("cabana_interior")
+					_switch_scene("cabana")
 				else:
 					_open_cabin_door_modal()
 			)
@@ -444,7 +426,7 @@ func _rebuild_scene_hotspots() -> void:
 		# Electrical Junction Box on Wooden Post
 		_add_invisible_zone(Vector2(884, 658), Vector2(106, 130), true, func() -> void:
 			if state["circuit"]["solved"]:
-				_set_dialogue(state["player_name"], "player", "alegre", "La compuerta ya está abierta y el agua corre libre hacia el Claro.")
+				_set_dialogue(state["player_name"], "player", "alegre", "La compuerta ya está levantada y el agua fluye con fuerza hacia el Claro.")
 				return
 			player_puppet.walk_to(Vector2(760, 705), _compute_depth_height(705.0), func() -> void:
 				_open_circuit_modal()
@@ -452,12 +434,11 @@ func _rebuild_scene_hotspots() -> void:
 		)
 		# Return Portal to Claro
 		_add_portal_pill("<< Volver al Claro", Vector2(215, 815), func() -> void:
-			var dest_sc := "claro_noche" if (state["phase"] == "night" or state["phase"] == "complete") else "claro_dia"
 			player_puppet.walk_to(Vector2(355, 885), _compute_depth_height(885.0), func() -> void:
-				_switch_scene(dest_sc)
+				_switch_scene("claro")
 			)
 		)
-	elif sc == "cabana_interior":
+	elif sc == "cabana":
 		_add_hidden_object("lupa", Vector2(1220, 670), 66.0, 22.0, true)
 		_add_hidden_object("brujula", Vector2(1506, 578), 48.0, -10.0, true)
 		_add_hidden_object("mapa", Vector2(1060, 332), 78.0, -5.0, true)
@@ -471,19 +452,7 @@ func _rebuild_scene_hotspots() -> void:
 		# Exit Cabin Door
 		_add_portal_pill("<< Salir de la cabaña", Vector2(330, 520), func() -> void:
 			player_puppet.walk_to(Vector2(410, 845), _compute_depth_height(845.0), func() -> void:
-				_switch_scene("compuerta_dia")
-			)
-		)
-	elif sc == "claro_noche":
-		if not (state["inventory"] as Array).has("semilla"):
-			_add_hidden_object("semilla", Vector2(710, 756), 36.0, 0.0, true)
-		_add_night_orb("o1", Vector2(250, 810), "Este orbe guarda el recuerdo del musgo húmedo despertando junto a las raíces.")
-		_add_night_orb("o2", Vector2(902, 658), "El agua recién liberada reflejó este orbe: cada arroyo conecta todo el bosque.")
-		_add_night_orb("o3", Vector2(1630, 788), "Un orbe tibio que flota en silencio, lejos del resplandor de la ciudad.")
-		_add_tree_altar(Vector2(1258, 550))
-		_add_portal_pill("<< Volver al Puesto", Vector2(230, 928), func() -> void:
-			player_puppet.walk_to(Vector2(330, 835), _compute_depth_height(835.0), func() -> void:
-				_switch_scene("compuerta_dia")
+				_switch_scene("compuerta")
 			)
 		)
 
@@ -590,46 +559,83 @@ func _update_night_reveals(mp: Vector2) -> void:
 		if mp.distance_to(center) < 240.0:
 			tree_altar_btn.modulate.a = 0.95
 
+func _apply_lighting_for_scene() -> void:
+	var is_night: bool = (state["time_of_day"] == "night")
+	var has_lantern: bool = state["lantern_equipped"]
+	var sc: String = state["scene"]
+	cabin_desk_light.visible = false
+
+	if not is_night:
+		night_modulate.color = Color(1, 1, 1, 1)
+		lantern_light.visible = false
+	else:
+		if sc == "cabana":
+			night_modulate.color = Color(0.46, 0.44, 0.56, 1.0)
+			cabin_desk_light.visible = true
+			lantern_light.visible = has_lantern
+		elif sc == "compuerta":
+			night_modulate.color = Color(0.38, 0.45, 0.64, 1.0) if has_lantern else Color(0.24, 0.30, 0.47, 1.0)
+			lantern_light.visible = has_lantern
+		else:
+			night_modulate.color = Color(0.46, 0.54, 0.74, 1.0) if has_lantern else Color(0.28, 0.34, 0.50, 1.0)
+			lantern_light.visible = has_lantern
+		if lantern_light.visible:
+			lantern_light.position = get_global_mouse_position()
+
 func _switch_scene(target_scene: String) -> void:
 	state["scene"] = target_scene
 	player_puppet.stop_walk()
-	ambient_vfx.set_scene_mode(target_scene)
+	var is_night: bool = (state["time_of_day"] == "night")
+	var vfx_key := "%s_%s" % [target_scene, "noche" if is_night else "dia"]
+	ambient_vfx.set_scene_mode(vfx_key)
 
-	water_poly_gate.visible = false
-	water_poly_claro.visible = false
-	gate_plank_sprite.visible = false
 	night_orbs_visual.visible = false
-	night_modulate.color = Color(1, 1, 1, 1)
-	lantern_light.visible = false
+	bg_sprite.material = null
 
-	if target_scene == "claro_dia":
-		audio.set_mode("day")
-		_set_bg_texture("res://assets/fondos/escena_1_claro_dia.jpg")
+	if target_scene == "claro":
 		chipy_puppet.visible = true
-		buho_puppet.visible = state["met_arquimedes"]
-		badge_lbl.text = "El Claro del Umbral · Día"
-		player_puppet.position = Vector2(880, 860)
-		player_puppet.set_target_height_px(_compute_depth_height(860.0))
-		if state["circuit"]["solved"]:
-			water_poly_claro.visible = true
-			water_mat_claro.set_shader_parameter("flow_progress", 1.0)
+		buho_puppet.visible = state["met_arquimedes"] or is_night
+		player_puppet.position = Vector2(880, 860) if not is_night else Vector2(535, 885)
+		player_puppet.set_target_height_px(_compute_depth_height(player_puppet.position.y))
 
-	elif target_scene == "compuerta_dia":
-		audio.set_mode("gate")
-		_set_bg_texture("res://assets/fondos/escena_2_compuerta_dia.jpg")
+		if not is_night:
+			audio.set_mode("day")
+			badge_lbl.text = "El Claro del Umbral · Día"
+			if state["water_restored"]:
+				_set_bg_texture("res://assets/fondos/escena_1_claro_agua_dia.jpg")
+				bg_water_mat.set_shader_parameter("scene_kind", 1)
+				bg_sprite.material = bg_water_mat
+				if not state["seen_water_in_claro"]:
+					state["seen_water_in_claro"] = true
+					_on_first_return_to_restored_claro()
+			else:
+				_set_bg_texture("res://assets/fondos/escena_1_claro_seco_dia.jpg")
+		else:
+			audio.set_mode("night")
+			badge_lbl.text = "El Claro Mágico · Noche"
+			_set_bg_texture("res://assets/fondos/escena_3_claro_noche.jpg")
+			bg_water_mat.set_shader_parameter("scene_kind", 2)
+			bg_sprite.material = bg_water_mat
+			_populate_ambient_night_orbs()
+			night_orbs_visual.visible = true
+
+	elif target_scene == "compuerta":
+		audio.set_mode("night_gate" if is_night else "gate")
+		_set_bg_texture("res://assets/fondos/escena_2_compuerta_abierta_dia.jpg")
+		bg_water_mat.set_shader_parameter("scene_kind", 0)
+		if state["water_restored"]:
+			bg_water_mat.set_shader_parameter("gate_lift", 1.0)
+			bg_water_mat.set_shader_parameter("stream_flow", 1.0)
+		else:
+			bg_water_mat.set_shader_parameter("gate_lift", 0.0)
+			bg_water_mat.set_shader_parameter("stream_flow", 0.0)
+		bg_sprite.material = bg_water_mat
+
 		chipy_puppet.visible = false
 		buho_puppet.visible = false
-		badge_lbl.text = "Antiguo Puesto y Compuerta · Día"
+		badge_lbl.text = "Antiguo Puesto y Compuerta · %s" % ("Noche" if is_night else "Día")
 		player_puppet.position = Vector2(445, 885)
 		player_puppet.set_target_height_px(_compute_depth_height(885.0))
-		water_poly_gate.visible = true
-		gate_plank_sprite.visible = true
-		if state["circuit"]["solved"]:
-			gate_plank_sprite.position.y = VIEW_H * 0.545
-			water_mat_gate.set_shader_parameter("flow_progress", 1.0)
-		else:
-			gate_plank_sprite.position.y = VIEW_H * 0.645
-			water_mat_gate.set_shader_parameter("flow_progress", 0.0)
 
 		if not state["visited_compuerta"]:
 			state["visited_compuerta"] = true
@@ -640,32 +646,19 @@ func _switch_scene(target_scene: String) -> void:
 				_set_dialogue(state["player_name"], "player", "asombro", "Así que esta es la compuerta... Toda el agua está retenida detrás. Voy a revisar la puerta de la cabaña y la caja eléctrica del poste.")
 			)
 
-	elif target_scene == "cabana_interior":
-		audio.set_mode("cabin")
+	elif target_scene == "cabana":
+		audio.set_mode("night_cabin" if is_night else "cabin")
 		_set_bg_texture("res://assets/fondos/escena_2b_cabana_interior.jpg")
 		chipy_puppet.visible = false
 		buho_puppet.visible = false
-		badge_lbl.text = "Interior de la Cabaña del Guardabosques"
+		badge_lbl.text = "Interior de la Cabaña · %s" % ("Noche" if is_night else "Día")
 		player_puppet.position = Vector2(490, 885)
 		player_puppet.set_target_height_px(_compute_depth_height(885.0))
 		if not state["visited_cabin"]:
 			state["visited_cabin"] = true
 			_set_dialogue(state["player_name"], "player", "asombro", "¡Logré abrir la puerta! Huele a madera vieja y hierbas secas... Hay instrumentos antiguos y un diario abierto sobre la mesa.")
 
-	elif target_scene == "claro_noche":
-		audio.set_mode("night")
-		_set_bg_texture("res://assets/fondos/escena_3_claro_noche.jpg")
-		chipy_puppet.visible = true
-		buho_puppet.visible = true
-		badge_lbl.text = "El Claro Mágico · Noche"
-		player_puppet.position = Vector2(535, 885)
-		player_puppet.set_target_height_px(_compute_depth_height(885.0))
-		night_modulate.color = Color(0.46, 0.54, 0.74, 1.0) if state["lantern_equipped"] else Color(0.28, 0.34, 0.50, 1.0)
-		lantern_light.visible = state["lantern_equipped"]
-		lantern_light.position = get_global_mouse_position()
-		_populate_ambient_night_orbs()
-		night_orbs_visual.visible = true
-
+	_apply_lighting_for_scene()
 	_rebuild_scene_hotspots()
 
 func _populate_ambient_night_orbs() -> void:
@@ -1166,17 +1159,15 @@ func _open_backpack_modal() -> void:
 			ds.add_theme_color_override("font_color", Color(0.36, 0.28, 0.20))
 			cv.add_child(ds)
 
-			if item_id == "farol" and state["phase"] == "night":
+			if item_id == "farol" and state["time_of_day"] == "night":
 				var eq_btn := _primary_green_button("Equipado (OK)" if state["lantern_equipped"] else "Encender Farol")
 				eq_btn.pressed.connect(func() -> void:
 					state["lantern_equipped"] = true
 					backpack_modal.visible = false
-					if state["scene"] == "claro_noche":
-						night_modulate.color = Color(0.46, 0.54, 0.74, 1.0)
-						lantern_light.visible = true
-						lantern_light.position = get_global_mouse_position()
+					_apply_lighting_for_scene()
 					objective_lbl.text = "Objetivo: Buscá los 3 orbes con el farol (%d/3) e inspeccioná el gran árbol" % (state["orbs_collected"] as Array).size()
-					_talk_to_chipy()
+					if state["scene"] == "claro":
+						_talk_to_chipy()
 				)
 				cv.add_child(eq_btn)
 
@@ -1377,31 +1368,71 @@ func _refresh_circuit_ui() -> void:
 	(circuit_status_lbls["switch"] as Label).text = "Cerrado (ON)" if c["switch"] else "Apagado"
 
 func _play_sluice_gate_water_opening() -> void:
+	state["water_restored"] = true
 	audio.stream_unlocked = true
 	audio.play_sfx("water_open")
-	_add_journal("Electricidad simple: Un circuito cerrado permite que la energía fluya y realice trabajo mecánico.")
-	ambient_vfx.trigger_water_splash(Vector2(1140, 845))
+	_add_journal("Electricidad simple: Un circuito cerrado permite que la energía fluya, levantando la compuerta y devolviendo el agua al arroyo.")
+	ambient_vfx.trigger_water_splash(Vector2(1140, 825))
 
 	var tw := create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(gate_plank_sprite, "position:y", VIEW_H * 0.545, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_method(func(v: float) -> void: water_mat_gate.set_shader_parameter("flow_progress", v), 0.0, 1.0, 2.5)
+	tw.tween_method(func(v: float) -> void: bg_water_mat.set_shader_parameter("gate_lift", v), 0.0, 1.0, 2.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(v: float) -> void: bg_water_mat.set_shader_parameter("stream_flow", v), 0.0, 1.0, 3.0).set_delay(0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	_set_dialogue(
 		state["player_name"], "player", "alegre",
-		"¡Funcionó! La compuerta se está levantando y el agua vuelve a correr con fuerza hacia el Claro del Umbral.",
-		[{"label": "Regresar al Claro al anochecer >>", "cb": _enter_night_phase}]
+		"¡Mirá cómo sube la compuerta y sale el agua con espuma! Todo el cauce seco se está llenando y corre hacia el Claro del Umbral. ¡Voy a volver al Claro para ver cómo cambió!"
 	)
-	objective_lbl.text = "Objetivo: ¡El agua volvió a correr! Regresá al Claro cuando quieras"
+	objective_lbl.text = "Objetivo: Regresá al Claro del Umbral para ver el arroyo restaurado"
 
-func _enter_night_phase() -> void:
+func _on_first_return_to_restored_claro() -> void:
+	state["met_arquimedes"] = true
+	buho_puppet.visible = true
+	objective_lbl.text = "Objetivo: Hablá con el Maestro Arquímedes cuando quieras aguardar el anochecer"
+	_set_dialogue(
+		"Chipy", "chipy", "alegre",
+		"¡Volvió el agua, %s! ¡Mirá cómo corre cristalina entre las piedras y el musgo! El claro entero volvió a respirar." % state["player_name"],
+		[{"label": "Escuchar al Maestro Arquímedes >>", "cb": _arquimedes_propose_dusk}]
+	)
+
+func _arquimedes_propose_dusk() -> void:
+	_set_dialogue(
+		"Maestro Arquímedes", "buho", "alegre",
+		"Le devolviste la vida al arroyo, %s. Observá las copas: la tarde empieza a dorarse. Podemos aguardar juntos a que caiga la noche para ver despertar las luces del bosque, o podés seguir recorriendo de día todo lo que quieras." % state["player_name"],
+		[
+			{"label": "Aguardar juntos a que caiga la noche >>", "cb": _begin_gradual_sunset_to_night},
+			{"label": "Seguir explorando de día un rato más", "cb": _keep_exploring_day}
+		]
+	)
+
+func _keep_exploring_day() -> void:
+	_set_dialogue("Maestro Arquímedes", "buho", "alegre", "Tomate tu tiempo, joven viajero. Cuando quieras que aguardemos juntos el anochecer, solo vení a hablar conmigo.")
+
+func _begin_gradual_sunset_to_night() -> void:
+	if state["transitioning_time"]:
+		return
+	state["transitioning_time"] = true
+	dialogue_panel.visible = false
+	badge_lbl.text = "El Claro del Umbral · Atardecer"
+	objective_lbl.text = "El sol cae suavemente detrás de los robles antiguos..."
+
+	var tw := create_tween()
+	# 1. Warm golden-amber sunset glow
+	tw.tween_property(night_modulate, "color", Color(1.0, 0.78, 0.54, 1.0), 1.5).set_trans(Tween.TRANS_SINE)
+	# 2. Deep twilight blue transition
+	tw.tween_property(night_modulate, "color", Color(0.26, 0.32, 0.48, 1.0), 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(_complete_nightfall)
+
+func _complete_nightfall() -> void:
+	state["transitioning_time"] = false
+	state["time_of_day"] = "night"
 	state["phase"] = "night"
-	_switch_scene("claro_noche")
+	_switch_scene("claro")
 	_open_scroll("Escena 3 · El Primer Anochecer", "Cuando el Bosque Enciende sus Luces", [
-		"Al regresar al Claro del Umbral, el arroyo recién liberado ya cantaba entre las piedras y reflejaba las primeras estrellas.\n\nLa noche no cayó pesada ni temible: envolvió los robles en un azul sereno mientras pequeñas esferas doradas empezaban a flotar sobre el agua."
+		"El sol terminó de esconderse tras las colinas y una brisa fresca recorrió el Claro del Umbral. El arroyo recién liberado cantaba ahora bajo las primeras estrellas.\n\nLa noche no cayó de golpe ni trajo sombras temibles: envolvió todo el bosque —desde el claro hasta el viejo puesto— en un azul sereno mientras pequeñas esferas doradas empezaban a flotar sobre el agua."
 	], "Explorar la noche mágica", func() -> void:
 		objective_lbl.text = "Objetivo: Abrí tu Mochila y encendé el Farol cálido"
-		_set_dialogue("Maestro Arquímedes", "buho", "asombro", "El agua volvió a correr y cayó una noche serena, %s. Abrí tu Mochila y encendé el Farol cálido: la oscuridad no es un enemigo, sino un lienzo donde aparecen las luces del bosque." % state["player_name"])
+		_set_dialogue("Maestro Arquímedes", "buho", "asombro", "Ha llegado la noche a todo el bosque, %s. Abrí tu Mochila y encendé el Farol cálido: la oscuridad no es un enemigo, sino un lienzo donde aparecen las luces de la memoria." % state["player_name"])
 	)
 
 func _build_cabin_door_modal() -> void:
@@ -1470,7 +1501,7 @@ func _build_cabin_door_modal() -> void:
 				_add_journal("Cabaña del Guardabosques: Destrabaste la puerta ordenando el ciclo natural (Sol → Agua → Brote → Árbol).")
 				get_tree().create_timer(0.75).timeout.connect(func() -> void:
 					cabin_door_modal.visible = false
-					_switch_scene("cabana_interior")
+					_switch_scene("cabana")
 				)
 		)
 		cabin_dial_btns.append(db)
@@ -1731,7 +1762,7 @@ func _process(delta: float) -> void:
 		_finish_typing_now()
 
 func _talk_to_chipy() -> void:
-	if state["phase"] == "night" or state["phase"] == "complete":
+	if state["time_of_day"] == "night" or state["phase"] == "complete":
 		var eq: bool = state["lantern_equipped"]
 		_set_dialogue(
 			"Chipy", "chipy", "asombro" if eq else "enojo",
@@ -1743,16 +1774,16 @@ func _talk_to_chipy() -> void:
 		state["met_chipy"] = true
 		_set_dialogue(
 			"Chipy", "chipy", "enojo",
-			"¡No está! ¡Ayer había un arroyo acá y hoy hay puro barro seco! ¡Epa! ¿Y vos quién sos? ¿Venís con los de las máquinas grandes?",
+			"¡No está! ¡Ayer había un arroyo acá y hoy hay pura tierra y piedras secas! ¡Epa! ¿Y vos quién sos? ¿Venís con los de las máquinas grandes?",
 			[
 				{"label": "“Tranquila, solo seguí una luz hasta acá.”", "cb": _after_chipy_intro},
 				{"label": "“Hola, soy %s. ¿Por qué se secó el arroyo?”" % state["player_name"], "cb": _after_chipy_intro}
 			]
 		)
-	elif not state["circuit"]["solved"]:
+	elif not state["water_restored"]:
 		_set_dialogue("Chipy", "chipy", "enojo", "¡Sin agua el musgo se seca y me quedo sin escondites! Yo guardé un cable brillante bien adentro del tronco hueco... y por el sendero del fondo se llega a la vieja compuerta.")
 	else:
-		_set_dialogue("Chipy", "chipy", "alegre", "¡Agua fresca otra vez! ¡Sos increíble, %s!" % state["player_name"])
+		_set_dialogue("Chipy", "chipy", "alegre", "¡Agua fresca corriendo otra vez por el claro! ¡Sos increíble, %s! Cuando quieras ver las luces de la noche, hablá con el Maestro Arquímedes." % state["player_name"])
 
 func _after_chipy_intro() -> void:
 	state["met_arquimedes"] = true
@@ -1776,12 +1807,14 @@ func _reply_arquimedes_philo() -> void:
 	_set_dialogue("Maestro Arquímedes", "buho", "enojo", "Dime, %s: ¿crees que un bosque deja de importar solo porque la ciudad deja de mirarlo? A veces creemos que lo lejano es ajeno, hasta que comprendemos que toda vida está entrelazada." % state["player_name"])
 
 func _talk_to_arquimedes() -> void:
-	if state["phase"] == "night" or state["phase"] == "complete":
+	if state["time_of_day"] == "night" or state["phase"] == "complete":
 		var eq: bool = state["lantern_equipped"]
 		_set_dialogue(
 			"Maestro Arquímedes", "buho", "asombro" if eq else "alegre",
 			("Bien hecho, %s. Reuní los 3 Orbes de Memoria con tu farol y luego inspeccioná las espirales luminosas en el tronco del gran árbol." % state["player_name"]) if eq else "La noche no viene a ocultar nada; viene a revelar lo que el sol encandila. Encendé el Farol cálido desde tu Mochila."
 		)
+	elif state["water_restored"]:
+		_arquimedes_propose_dusk()
 	else:
 		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "La energía eléctrica es como el agua del arroyo: si el camino está cortado en un punto, no puede dar la vuelta completa. Explorá el claro y buscá el sendero del fondo.")
 
@@ -1797,7 +1830,7 @@ func _build_start_screen() -> void:
 	ui_layer.add_child(start_screen)
 
 	var bg_tex := TextureRect.new()
-	bg_tex.texture = load("res://assets/fondos/escena_1_claro_dia.jpg")
+	bg_tex.texture = load("res://assets/fondos/escena_1_claro_seco_dia.jpg")
 	bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg_tex.size = Vector2(VIEW_W, VIEW_H)

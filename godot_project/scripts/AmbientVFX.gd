@@ -49,8 +49,8 @@ func set_scene_mode(scene_name: String) -> void:
 		(item["node"] as Node).queue_free()
 	splash_drops.clear()
 
-	if scene_name == "cabana_interior":
-		_spawn_cabin_dust()
+	if scene_name.begins_with("cabana"):
+		_spawn_cabin_dust(scene_name.ends_with("noche"))
 	elif scene_name == "claro_dia" or scene_name == "compuerta_dia":
 		# Pre-seed a few leaves already falling so the forest feels alive immediately
 		for _i in range(5):
@@ -80,7 +80,7 @@ func _spawn_leaf(start_y: float = -30.0) -> void:
 	var spr := Sprite2D.new()
 	spr.texture = leaf_textures[randi() % leaf_textures.size()]
 	var base_sc := randf_range(0.24, 0.42)
-	if current_scene == "claro_noche":
+	if current_scene.ends_with("noche"):
 		spr.modulate = Color(0.55, 0.68, 0.88, 0.72)
 	else:
 		spr.modulate = Color(1.0, 0.98, 0.92, 0.88)
@@ -126,13 +126,14 @@ func _spawn_bird_flock() -> void:
 			"phase": randf_range(0.0, TAU)
 		})
 
-func _spawn_cabin_dust() -> void:
+func _spawn_cabin_dust(is_night: bool = false) -> void:
 	for _i in range(26):
 		var mote := Polygon2D.new()
 		mote.polygon = PackedVector2Array([Vector2(-2.5, 0), Vector2(0, -2.5), Vector2(2.5, 0), Vector2(0, 2.5)])
-		mote.color = Color(1.0, 0.94, 0.74, randf_range(0.25, 0.62))
-		# Sunbeam area coming from the right window of the cabin
-		mote.position = Vector2(randf_range(980.0, 1620.0), randf_range(260.0, 740.0))
+		var alpha := randf_range(0.14, 0.38) if is_night else randf_range(0.25, 0.62)
+		mote.color = Color(1.0, 0.90, 0.64, alpha)
+		# Sunbeam / desk lantern area on the right side of the cabin
+		mote.position = Vector2(randf_range(980.0, 1680.0), randf_range(260.0, 740.0))
 		add_child(mote)
 		dust_motes.append({
 			"node": mote,
@@ -142,11 +143,11 @@ func _spawn_cabin_dust() -> void:
 
 func _process(delta: float) -> void:
 	# Spawn falling forest leaves outdoors
-	if current_scene != "cabana_interior":
+	if not current_scene.begins_with("cabana"):
 		leaf_timer -= delta
 		if leaf_timer <= 0.0:
 			_spawn_leaf(-30.0)
-			leaf_timer = randf_range(1.6, 3.4) if current_scene == "claro_noche" else randf_range(0.85, 1.9)
+			leaf_timer = randf_range(1.6, 3.4) if current_scene.ends_with("noche") else randf_range(0.85, 1.9)
 
 	# Spawn distant flying birds during daytime
 	if current_scene == "claro_dia" or current_scene == "compuerta_dia":

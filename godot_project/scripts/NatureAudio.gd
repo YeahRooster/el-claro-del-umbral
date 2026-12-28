@@ -5,7 +5,7 @@ var player: AudioStreamPlayer
 var playback: AudioStreamGeneratorPlayback
 var mix_rate: float = 22050.0
 
-var mode: String = "day" # "day" | "gate" | "cabin" | "night"
+var mode: String = "day" # "day" | "gate" | "cabin" | "night" | "night_gate" | "night_cabin"
 var muted: bool = false
 var stream_unlocked: bool = false
 
@@ -108,12 +108,12 @@ func _spawn_bird_phrase() -> void:
 			var f := base * (1.0 + (i % 2) * 0.16)
 			_add_tone(f, f * 1.08, 0.075, 0.06 * gain_scale, pan, i * 0.085)
 
-func _spawn_cricket_burst() -> void:
+func _spawn_cricket_burst_scaled(vol_scale: float = 1.0) -> void:
 	var pan := randf_range(-0.8, 0.8)
 	var carrier := randf_range(4150.0, 4750.0)
 	var pulses := 3 + (randi() % 2)
 	for i in range(pulses):
-		_add_tone(carrier, carrier, 0.042, 0.042, pan, i * 0.062)
+		_add_tone(carrier, carrier, 0.042, 0.042 * vol_scale, pan, i * 0.062)
 
 func _spawn_distant_owl() -> void:
 	var pan := 0.6 if randf() > 0.5 else -0.6
@@ -126,22 +126,24 @@ func _process(delta: float) -> void:
 		return
 
 	# Schedule natural wildlife calls
-	if mode != "night":
+	var is_night := mode.begins_with("night")
+	if not is_night:
 		bird_timer -= delta
 		if bird_timer <= 0.0:
 			_spawn_bird_phrase()
 			bird_timer = randf_range(2.2, 5.2)
 	else:
+		var c_scale := 0.38 if mode == "night_cabin" else 1.0
 		cricket_timer_a -= delta
 		if cricket_timer_a <= 0.0:
-			_spawn_cricket_burst()
+			_spawn_cricket_burst_scaled(c_scale)
 			cricket_timer_a = randf_range(0.72, 1.28)
 		cricket_timer_b -= delta
 		if cricket_timer_b <= 0.0:
-			_spawn_cricket_burst()
+			_spawn_cricket_burst_scaled(c_scale)
 			cricket_timer_b = randf_range(1.05, 1.85)
 		owl_timer -= delta
-		if owl_timer <= 0.0:
+		if owl_timer <= 0.0 and mode != "night_cabin":
 			_spawn_distant_owl()
 			owl_timer = randf_range(15.0, 25.0)
 
@@ -150,16 +152,17 @@ func _process(delta: float) -> void:
 		return
 
 	var dt := 1.0 / mix_rate
-	var wind_amp := 0.032 if mode == "day" or mode == "gate" else (0.015 if mode == "cabin" else 0.022)
+	var is_cabin := (mode == "cabin" or mode == "night_cabin")
+	var wind_amp := 0.014 if is_cabin else (0.022 if is_night else 0.032)
 	var water_amp := 0.0
-	if mode == "gate":
-		water_amp = 0.048 if stream_unlocked else 0.022
+	if mode == "gate" or mode == "night_gate":
+		water_amp = 0.052 if stream_unlocked else 0.020
 	elif mode == "night":
 		water_amp = 0.040
 	elif mode == "day" and stream_unlocked:
-		water_amp = 0.036
+		water_amp = 0.038
 
-	var alpha_lp := 0.06 if mode == "cabin" else 0.16
+	var alpha_lp := 0.06 if is_cabin else 0.16
 
 	for _f in range(frames):
 		time_sec += dt
