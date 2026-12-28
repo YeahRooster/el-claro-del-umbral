@@ -1,0 +1,1958 @@
+extends Node2D
+
+const VIEW_W := 1920.0
+const VIEW_H := 1080.0
+
+var font_calligraphic: FontFile
+var font_hand: FontFile
+var font_hand_bold: FontFile
+
+var tex_parchment: Texture2D
+var tex_backpack_panel: Texture2D
+
+# Game State
+var state := {
+	"player_name": "Viajero",
+	"avatar": "boy",
+	"phase": "day", # "day" | "night" | "complete"
+	"scene": "claro_dia", # "claro_dia" | "compuerta_dia" | "cabana_interior" | "claro_noche"
+	"met_chipy": false,
+	"met_arquimedes": false,
+	"visited_compuerta": false,
+	"cabin_unlocked": false,
+	"visited_cabin": false,
+	"cabin_dials": [3, 2, 0, 1],
+	"inventory": [],
+	"journal": [
+		"Capítulo 1: Seguiste un orbe de luz más allá del ruido de Valle Alto y cruzaste el arco de raíces hacia el Claro del Umbral."
+	],
+	"circuit": {
+		"lever": false,
+		"solar": false,
+		"wire": false,
+		"switch": false,
+		"solved": false
+	},
+	"lantern_equipped": false,
+	"orbs_collected": [],
+	"tree_puzzle": {
+		"key": false,
+		"seed": false,
+		"awakened": false
+	}
+}
+
+const ITEMS := {
+	"rama": {
+		"img": "res://assets/objetos/rama.png",
+		"name": "Rama resistente",
+		"desc": "Una rama firme de madera antigua cubierta de musgo. Ideal para hacer palanca o destrabar mecanismos."
+	},
+	"cable": {
+		"img": "res://assets/objetos/cable.png",
+		"name": "Cable de cobre",
+		"desc": "Un cable enrollado con puntas de cobre intactas. Chipy lo guardó profundo dentro del tronco hueco."
+	},
+	"celda": {
+		"img": "res://assets/objetos/celda.png",
+		"name": "Celda solar",
+		"desc": "Pequeño panel del antiguo puesto de guardabosques. Todavía genera corriente con la luz del día."
+	},
+	"farol": {
+		"img": "res://assets/objetos/farol.png",
+		"name": "Farol cálido",
+		"desc": "Un farol de bronce y madera con llama dorada. Ilumina la noche mágica sin asustar al bosque."
+	},
+	"semilla": {
+		"img": "res://assets/objetos/semilla.png",
+		"name": "Semilla luminosa",
+		"desc": "Una semilla tibia con vetas doradas que palpita suavemente. Guarda una memoria antigua del bosque."
+	},
+	"llave": {
+		"img": "res://assets/objetos/llave.png",
+		"name": "Llave antigua de bronce",
+		"desc": "Tiene grabada una hoja en el mango y pátina verde del tiempo. No pertenece a la compuerta..."
+	},
+	"lupa": {
+		"img": "res://assets/objetos/lupa.png",
+		"name": "Lupa de latón",
+		"desc": "Lupa de botánico muy cuidada. Servirá en próximos escenarios para examinar rastros e inscripciones diminutas."
+	},
+	"brujula": {
+		"img": "res://assets/objetos/brujula.png",
+		"name": "Brújula antigua",
+		"desc": "Su aguja apunta hacia lo alto del bosque norte. Indispensable para orientarse rumbo al Observatorio."
+	},
+	"mapa": {
+		"img": "res://assets/objetos/mapa.png",
+		"name": "Mapa del Guardabosques",
+		"desc": "Pergamino trazado a mano que conecta el Claro del Umbral con el antiguo Observatorio de las Copas."
+	}
+}
+
+# Core Nodes
+var audio: NatureAudio
+var world_root: Node2D
+var bg_sprite: Sprite2D
+var water_poly_gate: Polygon2D
+var water_mat_gate: ShaderMaterial
+var water_poly_claro: Polygon2D
+var water_mat_claro: ShaderMaterial
+var gate_plank_sprite: Sprite2D
+var ambient_vfx: AmbientVFX
+var hotspots_root: Node2D
+var chars_root: Node2D
+var night_modulate: CanvasModulate
+var lantern_light: PointLight2D
+var night_orbs_visual: Node2D
+
+var player_puppet: CharacterPuppet
+var chipy_puppet: CharacterPuppet
+var buho_puppet: CharacterPuppet
+
+# UI Layer
+var ui_layer: CanvasLayer
+var start_screen: Control
+var name_input: LineEdit
+var boy_card_btn: Button
+var girl_card_btn: Button
+
+var hud_bar: PanelContainer
+var badge_lbl: Label
+var objective_lbl: Label
+var backpack_count_lbl: Label
+var audio_icon_rect: TextureRect
+
+var dialogue_panel: PanelContainer
+var portrait_rect: TextureRect
+var speaker_lbl: Label
+var dialogue_lbl: RichTextLabel
+var choices_box: HBoxContainer
+
+# Typewriter & Lip-Sync State
+var full_dialogue_text: String = ""
+var typed_chars: int = 0
+var type_accum: float = 0.0
+var is_typing: bool = false
+var active_char_key: String = ""
+var active_closed_tex: Texture2D = null
+var active_open_tex: Texture2D = null
+var lip_timer: float = 0.0
+var lip_is_open: bool = false
+var pending_choices: Array = []
+
+# Modals
+var scroll_modal: Control
+var scroll_chapter_lbl: Label
+var scroll_title_lbl: Label
+var scroll_body_lbl: RichTextLabel
+var scroll_page_lbl: Label
+var scroll_prev_btn: Button
+var scroll_next_btn: Button
+var scroll_pages: Array = []
+var scroll_idx: int = 0
+var scroll_finish_text: String = "Continuar"
+var scroll_cb: Callable = Callable()
+var last_scroll_data: Dictionary = {}
+
+var inspect_modal: Control
+var inspect_title_lbl: Label
+var inspect_img_rect: TextureRect
+var inspect_desc_lbl: Label
+var pending_inspect_id: String = ""
+
+var backpack_modal: Control
+var backpack_grid: GridContainer
+
+var journal_modal: Control
+var journal_vbox: VBoxContainer
+
+var circuit_modal: Control
+var circuit_status_lbls: Dictionary = {}
+var circuit_feedback_lbl: Label
+
+var cabin_door_modal: Control
+var cabin_dial_btns: Array[Button] = []
+var cabin_feedback_lbl: Label
+
+var tree_modal: Control
+var tree_status_lbls: Dictionary = {}
+var tree_feedback_lbl: Label
+
+# Scene hotspot nodes dictionary
+var item_nodes: Dictionary = {}
+var night_orb_nodes: Dictionary = {}
+var tree_altar_btn: Button
+
+func _ready() -> void:
+	randomize()
+	font_calligraphic = load("res://assets/fonts/Caveat.ttf")
+	font_hand = load("res://assets/fonts/Kalam-Regular.ttf")
+	font_hand_bold = load("res://assets/fonts/Kalam-Bold.ttf")
+	tex_parchment = load("res://assets/ui/pergamino_antiguo.png")
+	tex_backpack_panel = load("res://assets/ui/panel_mochila.png")
+
+	audio = NatureAudio.new()
+	add_child(audio)
+
+	_build_world()
+	_build_ui()
+	_build_start_screen()
+
+func _build_world() -> void:
+	world_root = Node2D.new()
+	world_root.visible = false
+	add_child(world_root)
+
+	bg_sprite = Sprite2D.new()
+	bg_sprite.centered = false
+	_set_bg_texture("res://assets/fondos/escena_1_claro_dia.jpg")
+	world_root.add_child(bg_sprite)
+
+	# Shader Water Polygons (Scene 2 Sluice Gate stream & Scene 1 Restored stream)
+	var water_shader: Shader = load("res://shaders/water_stream.gdshader")
+
+	water_mat_gate = ShaderMaterial.new()
+	water_mat_gate.shader = water_shader
+	water_mat_gate.set_shader_parameter("flow_progress", 0.0)
+
+	water_poly_gate = Polygon2D.new()
+	water_poly_gate.material = water_mat_gate
+	water_poly_gate.polygon = PackedVector2Array([
+		Vector2(1050, 845), Vector2(1245, 815),
+		Vector2(1620, 965), Vector2(1855, 1080),
+		Vector2(1190, 1080), Vector2(1035, 920)
+	])
+	water_poly_gate.uv = PackedVector2Array([
+		Vector2(0.0, 0.2), Vector2(0.0, 0.8),
+		Vector2(0.65, 0.95), Vector2(1.0, 0.95),
+		Vector2(1.0, 0.05), Vector2(0.25, 0.05)
+	])
+	water_poly_gate.visible = false
+	world_root.add_child(water_poly_gate)
+
+	water_mat_claro = ShaderMaterial.new()
+	water_mat_claro.shader = water_shader
+	water_mat_claro.set_shader_parameter("flow_progress", 0.0)
+
+	water_poly_claro = Polygon2D.new()
+	water_poly_claro.material = water_mat_claro
+	water_poly_claro.polygon = PackedVector2Array([
+		Vector2(965, 595), Vector2(1015, 600),
+		Vector2(935, 675), Vector2(1145, 730),
+		Vector2(1385, 810), Vector2(1185, 835),
+		Vector2(860, 725), Vector2(825, 650)
+	])
+	water_poly_claro.uv = PackedVector2Array([
+		Vector2(0.0, 0.25), Vector2(0.0, 0.75),
+		Vector2(0.35, 0.80), Vector2(0.68, 0.88),
+		Vector2(1.0, 0.88), Vector2(1.0, 0.15),
+		Vector2(0.50, 0.15), Vector2(0.22, 0.18)
+	])
+	water_poly_claro.visible = false
+	world_root.add_child(water_poly_claro)
+
+	# Movable wooden sluice gate plank in Scene 2
+	gate_plank_sprite = Sprite2D.new()
+	var plank_tex: Texture2D = load("res://assets/vfx/compuerta_madera.png")
+	gate_plank_sprite.texture = plank_tex
+	gate_plank_sprite.centered = false
+	# Scale to match 1920x1080 background coordinates
+	var bg_sz := bg_sprite.texture.get_size()
+	gate_plank_sprite.scale = Vector2(VIEW_W / bg_sz.x, VIEW_H / bg_sz.y)
+	gate_plank_sprite.position = Vector2(VIEW_W * 0.544, VIEW_H * 0.645)
+	gate_plank_sprite.visible = false
+	world_root.add_child(gate_plank_sprite)
+
+	hotspots_root = Node2D.new()
+	world_root.add_child(hotspots_root)
+
+	chars_root = Node2D.new()
+	world_root.add_child(chars_root)
+
+	player_puppet = CharacterPuppet.new()
+	player_puppet.setup("boy", "Viajero", false)
+	player_puppet.position = Vector2(420, 910)
+	player_puppet.set_target_height_px(420.0)
+	chars_root.add_child(player_puppet)
+
+	chipy_puppet = CharacterPuppet.new()
+	chipy_puppet.setup("chipy", "Chipy", true)
+	chipy_puppet.position = Vector2(1055, 895)
+	chipy_puppet.set_target_height_px(152.0)
+	chipy_puppet.clicked.connect(func(_k: String) -> void: _talk_to_chipy())
+	chars_root.add_child(chipy_puppet)
+
+	buho_puppet = CharacterPuppet.new()
+	buho_puppet.setup("buho", "Maestro Arquímedes", true)
+	buho_puppet.position = Vector2(1385, 895)
+	buho_puppet.set_target_height_px(218.0)
+	buho_puppet.visible = false
+	buho_puppet.clicked.connect(func(_k: String) -> void: _talk_to_arquimedes())
+	chars_root.add_child(buho_puppet)
+
+	night_orbs_visual = Node2D.new()
+	night_orbs_visual.visible = false
+	world_root.add_child(night_orbs_visual)
+
+	ambient_vfx = AmbientVFX.new()
+	world_root.add_child(ambient_vfx)
+
+	# Real 2D Twilight Darkness + Warm Lantern PointLight2D
+	night_modulate = CanvasModulate.new()
+	night_modulate.color = Color(1, 1, 1, 1)
+	world_root.add_child(night_modulate)
+
+	lantern_light = PointLight2D.new()
+	var grad := Gradient.new()
+	grad.colors = PackedColorArray([Color(1.0, 0.88, 0.58, 1.0), Color(1.0, 0.76, 0.38, 0.45), Color(0.0, 0.0, 0.0, 0.0)])
+	grad.offsets = PackedFloat32Array([0.0, 0.48, 1.0])
+	var grad_tex := GradientTexture2D.new()
+	grad_tex.gradient = grad
+	grad_tex.width = 512
+	grad_tex.height = 512
+	grad_tex.fill = GradientTexture2D.FILL_RADIAL
+	grad_tex.fill_from = Vector2(0.5, 0.5)
+	grad_tex.fill_to = Vector2(0.5, 0.0)
+	lantern_light.texture = grad_tex
+	lantern_light.texture_scale = 1.45
+	lantern_light.energy = 1.65
+	lantern_light.visible = false
+	world_root.add_child(lantern_light)
+
+	_rebuild_scene_hotspots()
+
+func _set_bg_texture(path: String) -> void:
+	var tex: Texture2D = load(path)
+	bg_sprite.texture = tex
+	var sz := tex.get_size()
+	bg_sprite.scale = Vector2(VIEW_W / sz.x, VIEW_H / sz.y)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not world_root.visible or _any_modal_open():
+		return
+
+	if event is InputEventMouseMotion and state["scene"] == "claro_noche" and state["lantern_equipped"]:
+		var mp: Vector2 = get_global_mouse_position()
+		lantern_light.position = mp
+		_update_night_reveals(mp)
+
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var mp: Vector2 = get_global_mouse_position()
+		# Ignore clicks on HUD top or dialogue panel
+		if mp.y < 88.0:
+			return
+		if dialogue_panel.visible and dialogue_panel.get_global_rect().has_point(mp):
+			return
+		var clamped := _clamp_walk_point(mp)
+		_spawn_walk_ripple(clamped)
+		player_puppet.walk_to(clamped, _compute_depth_height(clamped.y))
+
+func _any_modal_open() -> bool:
+	return (
+		start_screen.visible or
+		scroll_modal.visible or
+		inspect_modal.visible or
+		backpack_modal.visible or
+		journal_modal.visible or
+		circuit_modal.visible or
+		cabin_door_modal.visible or
+		tree_modal.visible
+	)
+
+func _clamp_walk_point(mp: Vector2) -> Vector2:
+	var sc: String = state["scene"]
+	if sc == "cabana_interior":
+		return Vector2(clampf(mp.x, 380.0, 1050.0), clampf(mp.y, 810.0, 955.0))
+	elif sc == "compuerta_dia":
+		var x := clampf(mp.x, 340.0, 810.0)
+		var t := (x - 340.0) / (810.0 - 340.0)
+		var min_y := lerpf(795.0, 650.0, t)
+		var max_y := lerpf(915.0, 760.0, t)
+		return Vector2(x, clampf(mp.y, min_y, max_y))
+	else:
+		var x := clampf(mp.x, 305.0, 1575.0)
+		var min_y := 835.0
+		var max_y := 925.0
+		if x < 650.0:
+			var t := (x - 305.0) / (650.0 - 305.0)
+			min_y = lerpf(775.0, 835.0, t)
+			max_y = lerpf(845.0, 920.0, t)
+		return Vector2(x, clampf(mp.y, min_y, max_y))
+
+func _compute_depth_height(pos_y: float) -> float:
+	var sc: String = state["scene"]
+	if sc == "cabana_interior":
+		var t := clampf((pos_y - 810.0) / 145.0, 0.0, 1.0)
+		return lerpf(420.0, 495.0, t)
+	elif sc == "compuerta_dia":
+		# Proportional to cabin doorway (~175px) up at y=650, larger (315px) in foreground y=915
+		var t := clampf((pos_y - 650.0) / 265.0, 0.0, 1.0)
+		return lerpf(178.0, 315.0, t)
+	else:
+		var t := clampf((pos_y - 775.0) / 150.0, 0.0, 1.0)
+		return lerpf(335.0, 425.0, t)
+
+func _spawn_walk_ripple(pos: Vector2) -> void:
+	var ring := Line2D.new()
+	var pts := PackedVector2Array()
+	for i in range(25):
+		var a := TAU * float(i) / 24.0
+		pts.append(Vector2(cos(a) * 18.0, sin(a) * 8.0))
+	ring.points = pts
+	ring.width = 2.2
+	ring.default_color = Color(1.0, 0.95, 0.78, 0.85)
+	ring.position = pos
+	world_root.add_child(ring)
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector2(1.9, 1.9), 0.52)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.52)
+	tw.chain().tween_callback(ring.queue_free)
+
+func _rebuild_scene_hotspots() -> void:
+	for c in hotspots_root.get_children():
+		c.queue_free()
+	item_nodes.clear()
+	night_orb_nodes.clear()
+	tree_altar_btn = null
+
+	var sc: String = state["scene"]
+	if sc == "claro_dia":
+		_add_hidden_object("rama", Vector2(1650, 886), 98.0, -8.0, false)
+		_add_hidden_object("cable", Vector2(1148, 574), 44.0, 15.0, true)
+		_add_hidden_object("farol", Vector2(326, 658), 58.0, 0.0, false)
+		_add_hidden_object("semilla", Vector2(1348, 613), 36.0, -12.0, false)
+		# Invisible natural trail zone leading upstream to Scene 2 (no text banner!)
+		_add_invisible_zone(Vector2(920, 505), Vector2(250, 165), false, func() -> void:
+			player_puppet.walk_to(Vector2(920, 838), _compute_depth_height(838.0), func() -> void:
+				_switch_scene("compuerta_dia")
+			)
+		)
+	elif sc == "compuerta_dia":
+		_add_hidden_object("celda", Vector2(438, 534), 54.0, -14.0, true)
+		_add_hidden_object("llave", Vector2(220, 664), 38.0, 38.0, true)
+		# Cabin Door
+		_add_invisible_zone(Vector2(634, 496), Vector2(108, 165), true, func() -> void:
+			player_puppet.walk_to(Vector2(655, 670), _compute_depth_height(670.0), func() -> void:
+				if state["cabin_unlocked"]:
+					_switch_scene("cabana_interior")
+				else:
+					_open_cabin_door_modal()
+			)
+		)
+		# Electrical Junction Box on Wooden Post
+		_add_invisible_zone(Vector2(884, 658), Vector2(106, 130), true, func() -> void:
+			if state["circuit"]["solved"]:
+				_set_dialogue(state["player_name"], "player", "alegre", "La compuerta ya está abierta y el agua corre libre hacia el Claro.")
+				return
+			player_puppet.walk_to(Vector2(760, 705), _compute_depth_height(705.0), func() -> void:
+				_open_circuit_modal()
+			)
+		)
+		# Return Portal to Claro
+		_add_portal_pill("<< Volver al Claro", Vector2(215, 815), func() -> void:
+			var dest_sc := "claro_noche" if (state["phase"] == "night" or state["phase"] == "complete") else "claro_dia"
+			player_puppet.walk_to(Vector2(355, 885), _compute_depth_height(885.0), func() -> void:
+				_switch_scene(dest_sc)
+			)
+		)
+	elif sc == "cabana_interior":
+		_add_hidden_object("lupa", Vector2(1220, 670), 66.0, 22.0, true)
+		_add_hidden_object("brujula", Vector2(1506, 578), 48.0, -10.0, true)
+		_add_hidden_object("mapa", Vector2(1060, 332), 78.0, -5.0, true)
+		# Open Ranger Diary on workbench
+		_add_invisible_zone(Vector2(1354, 654), Vector2(145, 75), true, func() -> void:
+			_add_journal("Diario del Guardabosques: El último guardabosques dejó su lupa, brújula y mapa esperando a alguien curioso.")
+			_open_scroll("Nota Encontrada · Cabaña del Guardabosques", "Última Entrada del Diario", [
+				"“14 de octubre — Hoy cerraron el presupuesto del puesto. Dicen que la ciudad necesita extender la ruta y que este bosque ya no hace falta vigilarlo.”\n\n“Dejo aquí mi lupa, mi brújula y el mapa del Observatorio de las Copas. Si alguna vez alguien cruza el Umbral con ojos curiosos y ganas de escuchar, estas herramientas le pertenecerán.”"
+			], "Cerrar diario")
+		)
+		# Exit Cabin Door
+		_add_portal_pill("<< Salir de la cabaña", Vector2(330, 520), func() -> void:
+			player_puppet.walk_to(Vector2(410, 845), _compute_depth_height(845.0), func() -> void:
+				_switch_scene("compuerta_dia")
+			)
+		)
+	elif sc == "claro_noche":
+		if not (state["inventory"] as Array).has("semilla"):
+			_add_hidden_object("semilla", Vector2(710, 756), 36.0, 0.0, true)
+		_add_night_orb("o1", Vector2(250, 810), "Este orbe guarda el recuerdo del musgo húmedo despertando junto a las raíces.")
+		_add_night_orb("o2", Vector2(902, 658), "El agua recién liberada reflejó este orbe: cada arroyo conecta todo el bosque.")
+		_add_night_orb("o3", Vector2(1630, 788), "Un orbe tibio que flota en silencio, lejos del resplandor de la ciudad.")
+		_add_tree_altar(Vector2(1258, 550))
+		_add_portal_pill("<< Volver al Puesto", Vector2(230, 928), func() -> void:
+			player_puppet.walk_to(Vector2(330, 835), _compute_depth_height(835.0), func() -> void:
+				_switch_scene("compuerta_dia")
+			)
+		)
+
+func _add_hidden_object(item_id: String, pos: Vector2, target_w: float, rot_deg: float, deep_camo: bool) -> void:
+	if (state["inventory"] as Array).has(item_id):
+		return
+	var tex: Texture2D = load(ITEMS[item_id]["img"])
+	var holder := Node2D.new()
+	holder.position = pos
+	holder.rotation_degrees = rot_deg
+	var sc := target_w / maxf(1.0, tex.get_size().x)
+
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.scale = Vector2(sc, sc)
+	spr.modulate = Color(0.64, 0.62, 0.58, 0.96) if deep_camo else Color(0.85, 0.84, 0.80, 0.98)
+	holder.add_child(spr)
+
+	var btn := Button.new()
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	# No pointer hand cursor & no hover glow so the player genuinely searches!
+	btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	btn.modulate = Color(1, 1, 1, 0)
+	var bsz := Vector2(maxf(44.0, tex.get_size().x * sc), maxf(44.0, tex.get_size().y * sc))
+	btn.size = bsz
+	btn.position = -bsz * 0.5
+	btn.pressed.connect(func() -> void: _inspect_item(item_id))
+	holder.add_child(btn)
+
+	hotspots_root.add_child(holder)
+	item_nodes[item_id] = holder
+
+func _add_invisible_zone(pos: Vector2, sz: Vector2, hand_cursor: bool, cb: Callable) -> void:
+	var btn := Button.new()
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hand_cursor else Control.CURSOR_ARROW
+	btn.modulate = Color(1, 1, 1, 0)
+	btn.size = sz
+	btn.position = pos - sz * 0.5
+	btn.pressed.connect(cb)
+	hotspots_root.add_child(btn)
+
+func _add_portal_pill(label_txt: String, pos: Vector2, cb: Callable) -> void:
+	var btn := _styled_pill_button(label_txt)
+	btn.position = pos - Vector2(95, 18)
+	btn.pressed.connect(cb)
+	hotspots_root.add_child(btn)
+
+func _add_night_orb(orb_id: String, pos: Vector2, lore: String) -> void:
+	if (state["orbs_collected"] as Array).has(orb_id):
+		return
+	var holder := Node2D.new()
+	holder.position = pos
+	holder.modulate.a = 0.14
+
+	var glow := Polygon2D.new()
+	var pts := PackedVector2Array()
+	for i in range(18):
+		var a := TAU * float(i) / 18.0
+		pts.append(Vector2(cos(a) * 18.0, sin(a) * 18.0))
+	glow.polygon = pts
+	glow.color = Color(1.0, 0.90, 0.48, 0.92)
+	holder.add_child(glow)
+
+	var btn := Button.new()
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.modulate = Color(1, 1, 1, 0)
+	btn.size = Vector2(54, 54)
+	btn.position = Vector2(-27, -27)
+	btn.pressed.connect(func() -> void: _collect_night_orb(orb_id, lore))
+	holder.add_child(btn)
+
+	hotspots_root.add_child(holder)
+	night_orb_nodes[orb_id] = holder
+
+func _add_tree_altar(pos: Vector2) -> void:
+	var btn := Button.new()
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.size = Vector2(110, 145)
+	btn.position = pos - Vector2(55, 72)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.75, 0.96, 0.80, 0.18)
+	sb.border_color = Color(0.96, 0.88, 0.56, 0.65)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(55)
+	btn.add_theme_stylebox_override("normal", sb)
+	btn.add_theme_stylebox_override("hover", sb)
+	btn.modulate.a = 0.08
+	btn.pressed.connect(_open_tree_modal)
+	hotspots_root.add_child(btn)
+	tree_altar_btn = btn
+
+func _update_night_reveals(mp: Vector2) -> void:
+	for orb_id in night_orb_nodes.keys():
+		var nd: Node2D = night_orb_nodes[orb_id]
+		if is_instance_valid(nd) and mp.distance_to(nd.position) < 230.0:
+			nd.modulate.a = 1.0
+	if is_instance_valid(tree_altar_btn):
+		var center := tree_altar_btn.position + tree_altar_btn.size * 0.5
+		if mp.distance_to(center) < 240.0:
+			tree_altar_btn.modulate.a = 0.95
+
+func _switch_scene(target_scene: String) -> void:
+	state["scene"] = target_scene
+	player_puppet.stop_walk()
+	ambient_vfx.set_scene_mode(target_scene)
+
+	water_poly_gate.visible = false
+	water_poly_claro.visible = false
+	gate_plank_sprite.visible = false
+	night_orbs_visual.visible = false
+	night_modulate.color = Color(1, 1, 1, 1)
+	lantern_light.visible = false
+
+	if target_scene == "claro_dia":
+		audio.set_mode("day")
+		_set_bg_texture("res://assets/fondos/escena_1_claro_dia.jpg")
+		chipy_puppet.visible = true
+		buho_puppet.visible = state["met_arquimedes"]
+		badge_lbl.text = "El Claro del Umbral · Día"
+		player_puppet.position = Vector2(880, 860)
+		player_puppet.set_target_height_px(_compute_depth_height(860.0))
+		if state["circuit"]["solved"]:
+			water_poly_claro.visible = true
+			water_mat_claro.set_shader_parameter("flow_progress", 1.0)
+
+	elif target_scene == "compuerta_dia":
+		audio.set_mode("gate")
+		_set_bg_texture("res://assets/fondos/escena_2_compuerta_dia.jpg")
+		chipy_puppet.visible = false
+		buho_puppet.visible = false
+		badge_lbl.text = "Antiguo Puesto y Compuerta · Día"
+		player_puppet.position = Vector2(445, 885)
+		player_puppet.set_target_height_px(_compute_depth_height(885.0))
+		water_poly_gate.visible = true
+		gate_plank_sprite.visible = true
+		if state["circuit"]["solved"]:
+			gate_plank_sprite.position.y = VIEW_H * 0.545
+			water_mat_gate.set_shader_parameter("flow_progress", 1.0)
+		else:
+			gate_plank_sprite.position.y = VIEW_H * 0.645
+			water_mat_gate.set_shader_parameter("flow_progress", 0.0)
+
+		if not state["visited_compuerta"]:
+			state["visited_compuerta"] = true
+			_open_scroll("Escena 2 · El Borde del Bosque", "El Puesto Olvidado", [
+				"Siguiendo el cauce seco del arroyo, el sendero desemboca frente a una pequeña cabaña de madera cubierta de musgo: el antiguo puesto de guardabosques, abandonado hace años cuando el pueblo dejó de mirar hacia este lado del monte.\n\nCruzando el agua, una vieja compuerta de madera y hierro mantiene detenido todo el caudal. A su costado, sobre un poste inclinado, hay una caja eléctrica oxidada que controlaba su apertura."
+			], "Explorar el puesto", func() -> void:
+				objective_lbl.text = "Objetivo: Explorá la cabaña y repará la caja eléctrica del poste"
+				_set_dialogue(state["player_name"], "player", "asombro", "Así que esta es la compuerta... Toda el agua está retenida detrás. Voy a revisar la puerta de la cabaña y la caja eléctrica del poste.")
+			)
+
+	elif target_scene == "cabana_interior":
+		audio.set_mode("cabin")
+		_set_bg_texture("res://assets/fondos/escena_2b_cabana_interior.jpg")
+		chipy_puppet.visible = false
+		buho_puppet.visible = false
+		badge_lbl.text = "Interior de la Cabaña del Guardabosques"
+		player_puppet.position = Vector2(490, 885)
+		player_puppet.set_target_height_px(_compute_depth_height(885.0))
+		if not state["visited_cabin"]:
+			state["visited_cabin"] = true
+			_set_dialogue(state["player_name"], "player", "asombro", "¡Logré abrir la puerta! Huele a madera vieja y hierbas secas... Hay instrumentos antiguos y un diario abierto sobre la mesa.")
+
+	elif target_scene == "claro_noche":
+		audio.set_mode("night")
+		_set_bg_texture("res://assets/fondos/escena_3_claro_noche.jpg")
+		chipy_puppet.visible = true
+		buho_puppet.visible = true
+		badge_lbl.text = "El Claro Mágico · Noche"
+		player_puppet.position = Vector2(535, 885)
+		player_puppet.set_target_height_px(_compute_depth_height(885.0))
+		night_modulate.color = Color(0.46, 0.54, 0.74, 1.0) if state["lantern_equipped"] else Color(0.28, 0.34, 0.50, 1.0)
+		lantern_light.visible = state["lantern_equipped"]
+		lantern_light.position = get_global_mouse_position()
+		_populate_ambient_night_orbs()
+		night_orbs_visual.visible = true
+
+	_rebuild_scene_hotspots()
+
+func _populate_ambient_night_orbs() -> void:
+	for c in night_orbs_visual.get_children():
+		c.queue_free()
+	var coords := [Vector2(280, 740), Vector2(560, 610), Vector2(830, 670), Vector2(1010, 520), Vector2(1460, 710), Vector2(1660, 590)]
+	for p in coords:
+		var dot := Polygon2D.new()
+		dot.polygon = PackedVector2Array([Vector2(-6, 0), Vector2(0, -6), Vector2(6, 0), Vector2(0, 6)])
+		dot.color = Color(1.0, 0.93, 0.62, 0.75)
+		dot.position = p
+		night_orbs_visual.add_child(dot)
+
+# ---------------- UI & ARTISANAL MODALS ----------------
+
+func _styled_pill_button(txt: String) -> Button:
+	var btn := Button.new()
+	btn.text = txt
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_override("font", font_hand_bold)
+	btn.add_theme_font_size_override("font_size", 18)
+	btn.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
+	btn.add_theme_color_override("font_hover_color", Color(0.10, 0.07, 0.04))
+
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.96, 0.93, 0.85, 0.92)
+	sb.border_color = Color(0.46, 0.36, 0.24, 0.88)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	btn.add_theme_stylebox_override("normal", sb)
+
+	var sbh := sb.duplicate() as StyleBoxFlat
+	sbh.bg_color = Color(0.91, 0.95, 0.89, 0.98)
+	sbh.border_color = Color(0.34, 0.46, 0.33, 1.0)
+	btn.add_theme_stylebox_override("hover", sbh)
+	btn.add_theme_stylebox_override("pressed", sbh)
+	return btn
+
+func _primary_green_button(txt: String) -> Button:
+	var btn := Button.new()
+	btn.text = txt
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_override("font", font_hand_bold)
+	btn.add_theme_font_size_override("font_size", 21)
+	btn.add_theme_color_override("font_color", Color(1, 1, 1))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.34, 0.46, 0.33, 1.0)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 20
+	sb.content_margin_right = 20
+	sb.content_margin_top = 9
+	sb.content_margin_bottom = 9
+	btn.add_theme_stylebox_override("normal", sb)
+	var sbh := sb.duplicate() as StyleBoxFlat
+	sbh.bg_color = Color(0.27, 0.38, 0.26, 1.0)
+	btn.add_theme_stylebox_override("hover", sbh)
+	btn.add_theme_stylebox_override("pressed", sbh)
+	return btn
+
+func _build_ui() -> void:
+	ui_layer = CanvasLayer.new()
+	add_child(ui_layer)
+
+	# Top Floating HUD
+	hud_bar = PanelContainer.new()
+	hud_bar.visible = false
+	hud_bar.position = Vector2(24, 16)
+	hud_bar.size = Vector2(VIEW_W - 48, 62)
+	var hud_sb := StyleBoxFlat.new()
+	hud_sb.bg_color = Color(0.95, 0.91, 0.83, 0.90)
+	hud_sb.border_color = Color(0.68, 0.58, 0.44, 0.9)
+	hud_sb.set_border_width_all(2)
+	hud_sb.set_corner_radius_all(14)
+	hud_sb.content_margin_left = 18
+	hud_sb.content_margin_right = 18
+	hud_sb.content_margin_top = 8
+	hud_sb.content_margin_bottom = 8
+	hud_bar.add_theme_stylebox_override("panel", hud_sb)
+	ui_layer.add_child(hud_bar)
+
+	var hud_row := HBoxContainer.new()
+	hud_row.add_theme_constant_override("separation", 14)
+	hud_bar.add_child(hud_row)
+
+	badge_lbl = Label.new()
+	badge_lbl.text = "El Claro del Umbral · Día"
+	badge_lbl.add_theme_font_override("font", font_hand_bold)
+	badge_lbl.add_theme_font_size_override("font_size", 19)
+	badge_lbl.add_theme_color_override("font_color", Color(0.22, 0.16, 0.10))
+	hud_row.add_child(badge_lbl)
+
+	objective_lbl = Label.new()
+	objective_lbl.text = "Objetivo: Explorá el claro"
+	objective_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	objective_lbl.add_theme_font_override("font", font_hand)
+	objective_lbl.add_theme_font_size_override("font_size", 19)
+	objective_lbl.add_theme_color_override("font_color", Color(0.36, 0.28, 0.20))
+	hud_row.add_child(objective_lbl)
+
+	hud_row.add_child(_hud_icon_btn("res://assets/ui/icono_historia.png", "Historia", func() -> void:
+		if not last_scroll_data.is_empty():
+			_open_scroll(last_scroll_data["chapter"], last_scroll_data["title"], last_scroll_data["pages"], "Cerrar pergamino")
+	))
+	hud_row.add_child(_hud_icon_btn("res://assets/ui/icono_libro.png", "Libro", _open_journal_modal))
+
+	var bp_btn := _hud_icon_btn("res://assets/ui/icono_mochila.png", "Mochila", _open_backpack_modal)
+	backpack_count_lbl = Label.new()
+	backpack_count_lbl.text = "(0)"
+	backpack_count_lbl.add_theme_font_override("font", font_hand_bold)
+	backpack_count_lbl.add_theme_font_size_override("font_size", 18)
+	backpack_count_lbl.add_theme_color_override("font_color", Color(0.22, 0.16, 0.10))
+	bp_btn.get_child(0).add_child(backpack_count_lbl)
+	hud_row.add_child(bp_btn)
+
+	var aud_btn := _styled_pill_button("")
+	audio_icon_rect = TextureRect.new()
+	audio_icon_rect.texture = load("res://assets/ui/icono_volumen.png")
+	audio_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	audio_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	audio_icon_rect.custom_minimum_size = Vector2(28, 28)
+	aud_btn.custom_minimum_size = Vector2(46, 40)
+	aud_btn.add_child(audio_icon_rect)
+	audio_icon_rect.position = Vector2(9, 6)
+	aud_btn.pressed.connect(func() -> void:
+		var m := audio.toggle_mute()
+		audio_icon_rect.texture = load("res://assets/ui/icono_volumen_mute.png" if m else "res://assets/ui/icono_volumen.png")
+	)
+	hud_row.add_child(aud_btn)
+
+	var fs_btn := _styled_pill_button("[ ]")
+	fs_btn.tooltip_text = "Pantalla completa"
+	fs_btn.pressed.connect(func() -> void:
+		var cur := DisplayServer.window_get_mode()
+		if cur == DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+		else:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	)
+	hud_row.add_child(fs_btn)
+
+	# Bottom Floating Dialogue Box
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.visible = false
+	dialogue_panel.position = Vector2(360, VIEW_H - 188)
+	dialogue_panel.size = Vector2(1200, 168)
+	var d_sb := hud_sb.duplicate() as StyleBoxFlat
+	d_sb.bg_color = Color(0.96, 0.92, 0.84, 0.95)
+	dialogue_panel.add_theme_stylebox_override("panel", d_sb)
+	dialogue_panel.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and is_typing:
+			_finish_typing_now()
+	)
+	ui_layer.add_child(dialogue_panel)
+
+	var d_hbox := HBoxContainer.new()
+	d_hbox.add_theme_constant_override("separation", 18)
+	dialogue_panel.add_child(d_hbox)
+
+	portrait_rect = TextureRect.new()
+	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	portrait_rect.custom_minimum_size = Vector2(128, 128)
+	d_hbox.add_child(portrait_rect)
+
+	var d_vbox := VBoxContainer.new()
+	d_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d_hbox.add_child(d_vbox)
+
+	var d_top := HBoxContainer.new()
+	d_vbox.add_child(d_top)
+	speaker_lbl = Label.new()
+	speaker_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speaker_lbl.add_theme_font_override("font", font_calligraphic)
+	speaker_lbl.add_theme_font_size_override("font_size", 32)
+	speaker_lbl.add_theme_color_override("font_color", Color(0.49, 0.21, 0.23))
+	d_top.add_child(speaker_lbl)
+
+	var hide_d_btn := _styled_pill_button("X")
+	hide_d_btn.pressed.connect(func() -> void:
+		_finish_typing_now()
+		dialogue_panel.visible = false
+	)
+	d_top.add_child(hide_d_btn)
+
+	dialogue_lbl = RichTextLabel.new()
+	dialogue_lbl.fit_content = true
+	dialogue_lbl.scroll_active = false
+	dialogue_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dialogue_lbl.add_theme_font_override("normal_font", font_hand)
+	dialogue_lbl.add_theme_font_size_override("normal_font_size", 21)
+	dialogue_lbl.add_theme_color_override("default_color", Color(0.17, 0.13, 0.09))
+	d_vbox.add_child(dialogue_lbl)
+
+	choices_box = HBoxContainer.new()
+	choices_box.add_theme_constant_override("separation", 10)
+	d_vbox.add_child(choices_box)
+
+	_build_parchment_scroll_modal()
+	_build_inspect_modal()
+	_build_backpack_modal()
+	_build_journal_modal()
+	_build_circuit_modal()
+	_build_cabin_door_modal()
+	_build_tree_modal()
+
+func _hud_icon_btn(icon_path: String, txt: String, cb: Callable) -> Button:
+	var btn := _styled_pill_button("")
+	var hb := HBoxContainer.new()
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_theme_constant_override("separation", 6)
+	var ic := TextureRect.new()
+	ic.texture = load(icon_path)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(26, 26)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(ic)
+	var lb := Label.new()
+	lb.text = txt
+	lb.add_theme_font_override("font", font_hand_bold)
+	lb.add_theme_font_size_override("font_size", 18)
+	lb.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hb.add_child(lb)
+	btn.custom_minimum_size = Vector2(132, 40)
+	btn.add_child(hb)
+	hb.position = Vector2(12, 6)
+	btn.pressed.connect(cb)
+	return btn
+
+func _make_modal_backdrop() -> ColorRect:
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.04, 0.03, 0.74)
+	bg.size = Vector2(VIEW_W, VIEW_H)
+	bg.visible = false
+	ui_layer.add_child(bg)
+	return bg
+
+func _build_parchment_scroll_modal() -> void:
+	scroll_modal = _make_modal_backdrop()
+
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(1180, 760)
+	paper.position = Vector2((VIEW_W - 1180) * 0.5, (VIEW_H - 760) * 0.5)
+	scroll_modal.add_child(paper)
+
+	var vbox := VBoxContainer.new()
+	vbox.position = Vector2(135, 92)
+	vbox.size = Vector2(910, 575)
+	vbox.add_theme_constant_override("separation", 10)
+	paper.add_child(vbox)
+
+	scroll_chapter_lbl = Label.new()
+	scroll_chapter_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	scroll_chapter_lbl.add_theme_font_override("font", font_hand_bold)
+	scroll_chapter_lbl.add_theme_font_size_override("font_size", 19)
+	scroll_chapter_lbl.add_theme_color_override("font_color", Color(0.48, 0.22, 0.18))
+	vbox.add_child(scroll_chapter_lbl)
+
+	scroll_title_lbl = Label.new()
+	scroll_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	scroll_title_lbl.add_theme_font_override("font", font_calligraphic)
+	scroll_title_lbl.add_theme_font_size_override("font_size", 52)
+	scroll_title_lbl.add_theme_color_override("font_color", Color(0.20, 0.13, 0.06))
+	vbox.add_child(scroll_title_lbl)
+
+	scroll_body_lbl = RichTextLabel.new()
+	scroll_body_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_body_lbl.add_theme_font_override("normal_font", font_calligraphic)
+	scroll_body_lbl.add_theme_font_size_override("normal_font_size", 35)
+	scroll_body_lbl.add_theme_color_override("default_color", Color(0.18, 0.12, 0.06))
+	vbox.add_child(scroll_body_lbl)
+
+	var foot := HBoxContainer.new()
+	vbox.add_child(foot)
+
+	scroll_page_lbl = Label.new()
+	scroll_page_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_page_lbl.add_theme_font_override("font", font_hand_bold)
+	scroll_page_lbl.add_theme_font_size_override("font_size", 19)
+	scroll_page_lbl.add_theme_color_override("font_color", Color(0.36, 0.25, 0.14))
+	foot.add_child(scroll_page_lbl)
+
+	scroll_prev_btn = _styled_pill_button("<< Anterior")
+	scroll_prev_btn.pressed.connect(func() -> void:
+		if scroll_idx > 0:
+			scroll_idx -= 1
+			audio.play_sfx("paper")
+			_refresh_scroll_page()
+	)
+	foot.add_child(scroll_prev_btn)
+
+	scroll_next_btn = _primary_green_button("Siguiente >>")
+	scroll_next_btn.pressed.connect(func() -> void:
+		if scroll_idx < scroll_pages.size() - 1:
+			scroll_idx += 1
+			audio.play_sfx("paper")
+			_refresh_scroll_page()
+		else:
+			scroll_modal.visible = false
+			if scroll_cb.is_valid():
+				var cb := scroll_cb
+				scroll_cb = Callable()
+				cb.call()
+	)
+	foot.add_child(scroll_next_btn)
+
+func _open_scroll(chapter: String, title: String, pages: Array, finish_txt: String = "Continuar", cb: Callable = Callable()) -> void:
+	scroll_pages = pages
+	scroll_idx = 0
+	scroll_finish_text = finish_txt
+	scroll_cb = cb
+	last_scroll_data = {"chapter": chapter, "title": title, "pages": pages}
+	scroll_chapter_lbl.text = chapter
+	scroll_title_lbl.text = title
+	_refresh_scroll_page()
+	scroll_modal.visible = true
+	audio.play_sfx("paper")
+
+func _refresh_scroll_page() -> void:
+	scroll_body_lbl.text = scroll_pages[scroll_idx]
+	scroll_page_lbl.text = "Página %d de %d" % [scroll_idx + 1, scroll_pages.size()]
+	scroll_prev_btn.visible = scroll_idx > 0
+	scroll_next_btn.text = scroll_finish_text if scroll_idx == scroll_pages.size() - 1 else "Siguiente >>"
+
+func _build_inspect_modal() -> void:
+	inspect_modal = _make_modal_backdrop()
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(760, 560)
+	paper.position = Vector2((VIEW_W - 760) * 0.5, (VIEW_H - 560) * 0.5)
+	inspect_modal.add_child(paper)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(95, 68)
+	vb.size = Vector2(570, 424)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 12)
+	paper.add_child(vb)
+
+	inspect_title_lbl = Label.new()
+	inspect_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	inspect_title_lbl.add_theme_font_override("font", font_calligraphic)
+	inspect_title_lbl.add_theme_font_size_override("font_size", 46)
+	inspect_title_lbl.add_theme_color_override("font_color", Color(0.22, 0.14, 0.06))
+	vb.add_child(inspect_title_lbl)
+
+	inspect_img_rect = TextureRect.new()
+	inspect_img_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	inspect_img_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	inspect_img_rect.custom_minimum_size = Vector2(220, 175)
+	vb.add_child(inspect_img_rect)
+
+	inspect_desc_lbl = Label.new()
+	inspect_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inspect_desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	inspect_desc_lbl.add_theme_font_override("font", font_hand)
+	inspect_desc_lbl.add_theme_font_size_override("font_size", 20)
+	inspect_desc_lbl.add_theme_color_override("font_color", Color(0.24, 0.17, 0.10))
+	vb.add_child(inspect_desc_lbl)
+
+	var store_btn := _primary_green_button("Guardar en la mochila")
+	store_btn.pressed.connect(_confirm_store_inspected)
+	vb.add_child(store_btn)
+
+func _inspect_item(item_id: String) -> void:
+	pending_inspect_id = item_id
+	inspect_title_lbl.text = ITEMS[item_id]["name"]
+	inspect_img_rect.texture = load(ITEMS[item_id]["img"])
+	inspect_desc_lbl.text = ITEMS[item_id]["desc"]
+	inspect_modal.visible = true
+	audio.play_sfx("chime")
+
+func _confirm_store_inspected() -> void:
+	if pending_inspect_id == "":
+		return
+	var item_id := pending_inspect_id
+	pending_inspect_id = ""
+	if not (state["inventory"] as Array).has(item_id):
+		(state["inventory"] as Array).append(item_id)
+		backpack_count_lbl.text = "(%d)" % (state["inventory"] as Array).size()
+	if item_nodes.has(item_id) and is_instance_valid(item_nodes[item_id]):
+		(item_nodes[item_id] as Node).queue_free()
+	inspect_modal.visible = false
+
+	if item_id == "llave":
+		_add_journal("Misterio: Encontraste una llave antigua de bronce con una hoja grabada.")
+	elif item_id == "semilla":
+		_add_journal("Misterio: Encontraste una semilla luminosa tibia al tacto.")
+
+	var future := item_id in ["llave", "semilla", "lupa", "brujula", "mapa"]
+	_set_dialogue(
+		state["player_name"], "player",
+		"asombro" if future else "alegre",
+		"¡Qué hallazgo! Guardé \"%s\" en mi mochila." % ITEMS[item_id]["name"]
+	)
+
+func _build_backpack_modal() -> void:
+	backpack_modal = _make_modal_backdrop()
+	var satchel := TextureRect.new()
+	satchel.texture = tex_backpack_panel
+	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	satchel.size = Vector2(1060, 700)
+	satchel.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 700) * 0.5)
+	backpack_modal.add_child(satchel)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(78, 66)
+	vb.size = Vector2(904, 568)
+	vb.add_theme_constant_override("separation", 12)
+	satchel.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Tu Mochila de Exploración"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color(0.22, 0.15, 0.08))
+	head.add_child(title)
+	var cl := _styled_pill_button("X Cerrar")
+	cl.pressed.connect(func() -> void: backpack_modal.visible = false)
+	head.add_child(cl)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(sc)
+	backpack_grid = GridContainer.new()
+	backpack_grid.columns = 3
+	backpack_grid.add_theme_constant_override("h_separation", 16)
+	backpack_grid.add_theme_constant_override("v_separation", 16)
+	sc.add_child(backpack_grid)
+
+func _open_backpack_modal() -> void:
+	for c in backpack_grid.get_children():
+		c.queue_free()
+	var inv: Array = state["inventory"]
+	if inv.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = "Tu mochila está vacía todavía. Buscá bien entre los rincones del bosque."
+		empty_lbl.add_theme_font_override("font", font_calligraphic)
+		empty_lbl.add_theme_font_size_override("font_size", 32)
+		empty_lbl.add_theme_color_override("font_color", Color(0.28, 0.20, 0.12))
+		backpack_grid.add_child(empty_lbl)
+	else:
+		for item_id in inv:
+			var card := PanelContainer.new()
+			card.custom_minimum_size = Vector2(280, 210)
+			var csb := StyleBoxFlat.new()
+			csb.bg_color = Color(0.97, 0.94, 0.87, 0.94)
+			csb.border_color = Color(0.56, 0.43, 0.28, 0.85)
+			csb.set_border_width_all(2)
+			csb.set_corner_radius_all(12)
+			csb.content_margin_left = 12
+			csb.content_margin_right = 12
+			csb.content_margin_top = 10
+			csb.content_margin_bottom = 10
+			card.add_theme_stylebox_override("panel", csb)
+
+			var cv := VBoxContainer.new()
+			cv.alignment = BoxContainer.ALIGNMENT_CENTER
+			card.add_child(cv)
+
+			var ir := TextureRect.new()
+			ir.texture = load(ITEMS[item_id]["img"])
+			ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ir.custom_minimum_size = Vector2(80, 68)
+			cv.add_child(ir)
+
+			var nm := Label.new()
+			nm.text = ITEMS[item_id]["name"]
+			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nm.add_theme_font_override("font", font_hand_bold)
+			nm.add_theme_font_size_override("font_size", 19)
+			nm.add_theme_color_override("font_color", Color(0.20, 0.14, 0.08))
+			cv.add_child(nm)
+
+			var ds := Label.new()
+			ds.text = ITEMS[item_id]["desc"]
+			ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			ds.add_theme_font_override("font", font_hand)
+			ds.add_theme_font_size_override("font_size", 14)
+			ds.add_theme_color_override("font_color", Color(0.36, 0.28, 0.20))
+			cv.add_child(ds)
+
+			if item_id == "farol" and state["phase"] == "night":
+				var eq_btn := _primary_green_button("Equipado (OK)" if state["lantern_equipped"] else "Encender Farol")
+				eq_btn.pressed.connect(func() -> void:
+					state["lantern_equipped"] = true
+					backpack_modal.visible = false
+					if state["scene"] == "claro_noche":
+						night_modulate.color = Color(0.46, 0.54, 0.74, 1.0)
+						lantern_light.visible = true
+						lantern_light.position = get_global_mouse_position()
+					objective_lbl.text = "Objetivo: Buscá los 3 orbes con el farol (%d/3) e inspeccioná el gran árbol" % (state["orbs_collected"] as Array).size()
+					_talk_to_chipy()
+				)
+				cv.add_child(eq_btn)
+
+			backpack_grid.add_child(card)
+	backpack_modal.visible = true
+
+func _build_journal_modal() -> void:
+	journal_modal = _make_modal_backdrop()
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(1060, 720)
+	paper.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 720) * 0.5)
+	journal_modal.add_child(paper)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(120, 82)
+	vb.size = Vector2(820, 555)
+	vb.add_theme_constant_override("separation", 12)
+	paper.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Libro del Claro — Maestro Arquímedes"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.22, 0.14, 0.06))
+	head.add_child(title)
+	var cl := _styled_pill_button("X Cerrar")
+	cl.pressed.connect(func() -> void: journal_modal.visible = false)
+	head.add_child(cl)
+
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(sc)
+	journal_vbox = VBoxContainer.new()
+	journal_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	journal_vbox.add_theme_constant_override("separation", 12)
+	sc.add_child(journal_vbox)
+
+func _open_journal_modal() -> void:
+	for c in journal_vbox.get_children():
+		c.queue_free()
+	for entry in state["journal"]:
+		var lb := Label.new()
+		lb.text = "-  " + str(entry)
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lb.add_theme_font_override("font", font_calligraphic)
+		lb.add_theme_font_size_override("font_size", 32)
+		lb.add_theme_color_override("font_color", Color(0.20, 0.13, 0.06))
+		journal_vbox.add_child(lb)
+	journal_modal.visible = true
+	audio.play_sfx("paper")
+
+# ---------------- PUZZLES ----------------
+
+func _build_circuit_modal() -> void:
+	circuit_modal = _make_modal_backdrop()
+	var satchel := TextureRect.new()
+	satchel.texture = tex_backpack_panel
+	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	satchel.size = Vector2(1080, 620)
+	satchel.position = Vector2((VIEW_W - 1080) * 0.5, (VIEW_H - 620) * 0.5)
+	circuit_modal.add_child(satchel)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(78, 62)
+	vb.size = Vector2(924, 496)
+	vb.add_theme_constant_override("separation", 18)
+	satchel.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Caja Eléctrica de la Compuerta"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color(0.20, 0.14, 0.08))
+	head.add_child(title)
+	var cl := _styled_pill_button("X")
+	cl.pressed.connect(func() -> void: circuit_modal.visible = false)
+	head.add_child(cl)
+
+	var hint := Label.new()
+	hint.text = "Para abrir la compuerta del arroyo, la corriente debe recorrer un circuito cerrado completo."
+	hint.add_theme_font_override("font", font_hand)
+	hint.add_theme_font_size_override("font_size", 20)
+	hint.add_theme_color_override("font_color", Color(0.32, 0.24, 0.16))
+	vb.add_child(hint)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	vb.add_child(row)
+
+	_add_circuit_step(row, "lever", "1. Palanca", "Atascada con hojas", "Usar Rama", func() -> void:
+		if not (state["inventory"] as Array).has("rama"):
+			circuit_feedback_lbl.text = "Necesitás una rama resistente de tu mochila para destrabar la palanca."
+			return
+		state["circuit"]["lever"] = true
+		audio.play_sfx("click")
+		circuit_feedback_lbl.text = "Despejaste la palanca con la rama."
+		_refresh_circuit_ui()
+	)
+	_add_circuit_step(row, "solar", "2. Celda Solar", "Sin fuente", "Colocar Celda", func() -> void:
+		if not (state["inventory"] as Array).has("celda"):
+			circuit_feedback_lbl.text = "Todavía no encontraste la celda solar cerca de la cabaña."
+			return
+		state["circuit"]["solar"] = true
+		audio.play_sfx("click")
+		circuit_feedback_lbl.text = "Celda solar conectada: ¡ya hay energía!"
+		_refresh_circuit_ui()
+	)
+	_add_circuit_step(row, "wire", "3. Cable de Cobre", "Circuito abierto", "Unir Cable", func() -> void:
+		if not (state["inventory"] as Array).has("cable"):
+			circuit_feedback_lbl.text = "Falta el cable de cobre (Chipy lo escondió dentro del tronco hueco del Claro)."
+			return
+		state["circuit"]["wire"] = true
+		audio.play_sfx("click")
+		circuit_feedback_lbl.text = "Cable de cobre conectado."
+		_refresh_circuit_ui()
+	)
+	_add_circuit_step(row, "switch", "4. Interruptor", "Apagado", "Encender", func() -> void:
+		var c: Dictionary = state["circuit"]
+		if not (c["lever"] and c["solar"] and c["wire"]):
+			circuit_feedback_lbl.text = "Maestro Arquímedes: “Antes de accionar el interruptor, completá todo el camino del circuito.”"
+			return
+		c["switch"] = true
+		c["solved"] = true
+		_refresh_circuit_ui()
+		circuit_modal.visible = false
+		_play_sluice_gate_water_opening()
+	)
+
+	circuit_feedback_lbl = Label.new()
+	circuit_feedback_lbl.text = "Revisá qué piezas tenés en la mochila para cerrar el circuito."
+	circuit_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	circuit_feedback_lbl.add_theme_font_override("font", font_hand_bold)
+	circuit_feedback_lbl.add_theme_font_size_override("font_size", 20)
+	circuit_feedback_lbl.add_theme_color_override("font_color", Color(0.24, 0.17, 0.10))
+	vb.add_child(circuit_feedback_lbl)
+
+func _add_circuit_step(parent_row: HBoxContainer, key: String, title_t: String, status_t: String, btn_t: String, cb: Callable) -> void:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(210, 220)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.95, 0.89, 0.95)
+	sb.border_color = Color(0.58, 0.46, 0.32, 0.9)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", sb)
+
+	var cv := VBoxContainer.new()
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_theme_constant_override("separation", 12)
+	card.add_child(cv)
+
+	var tl := Label.new()
+	tl.text = title_t
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tl.add_theme_font_override("font", font_hand_bold)
+	tl.add_theme_font_size_override("font_size", 20)
+	tl.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
+	cv.add_child(tl)
+
+	var sl := Label.new()
+	sl.text = status_t
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sl.add_theme_font_override("font", font_hand)
+	sl.add_theme_font_size_override("font_size", 16)
+	sl.add_theme_color_override("font_color", Color(0.38, 0.30, 0.22))
+	cv.add_child(sl)
+	circuit_status_lbls[key] = sl
+
+	var b := _primary_green_button(btn_t)
+	b.pressed.connect(cb)
+	cv.add_child(b)
+	parent_row.add_child(card)
+
+func _open_circuit_modal() -> void:
+	_refresh_circuit_ui()
+	circuit_modal.visible = true
+
+func _refresh_circuit_ui() -> void:
+	var c: Dictionary = state["circuit"]
+	(circuit_status_lbls["lever"] as Label).text = "Despejada (OK)" if c["lever"] else "Atascada con hojas"
+	(circuit_status_lbls["solar"] as Label).text = "Conectada (3V)" if c["solar"] else "Sin fuente"
+	(circuit_status_lbls["wire"] as Label).text = "Cable unido (OK)" if c["wire"] else "Circuito abierto"
+	(circuit_status_lbls["switch"] as Label).text = "Cerrado (ON)" if c["switch"] else "Apagado"
+
+func _play_sluice_gate_water_opening() -> void:
+	audio.stream_unlocked = true
+	audio.play_sfx("water_open")
+	_add_journal("Electricidad simple: Un circuito cerrado permite que la energía fluya y realice trabajo mecánico.")
+	ambient_vfx.trigger_water_splash(Vector2(1140, 845))
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(gate_plank_sprite, "position:y", VIEW_H * 0.545, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_method(func(v: float) -> void: water_mat_gate.set_shader_parameter("flow_progress", v), 0.0, 1.0, 2.5)
+
+	_set_dialogue(
+		state["player_name"], "player", "alegre",
+		"¡Funcionó! La compuerta se está levantando y el agua vuelve a correr con fuerza hacia el Claro del Umbral.",
+		[{"label": "Regresar al Claro al anochecer >>", "cb": _enter_night_phase}]
+	)
+	objective_lbl.text = "Objetivo: ¡El agua volvió a correr! Regresá al Claro cuando quieras"
+
+func _enter_night_phase() -> void:
+	state["phase"] = "night"
+	_switch_scene("claro_noche")
+	_open_scroll("Escena 3 · El Primer Anochecer", "Cuando el Bosque Enciende sus Luces", [
+		"Al regresar al Claro del Umbral, el arroyo recién liberado ya cantaba entre las piedras y reflejaba las primeras estrellas.\n\nLa noche no cayó pesada ni temible: envolvió los robles en un azul sereno mientras pequeñas esferas doradas empezaban a flotar sobre el agua."
+	], "Explorar la noche mágica", func() -> void:
+		objective_lbl.text = "Objetivo: Abrí tu Mochila y encendé el Farol cálido"
+		_set_dialogue("Maestro Arquímedes", "buho", "asombro", "El agua volvió a correr y cayó una noche serena, %s. Abrí tu Mochila y encendé el Farol cálido: la oscuridad no es un enemigo, sino un lienzo donde aparecen las luces del bosque." % state["player_name"])
+	)
+
+func _build_cabin_door_modal() -> void:
+	cabin_door_modal = _make_modal_backdrop()
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(960, 620)
+	paper.position = Vector2((VIEW_W - 960) * 0.5, (VIEW_H - 620) * 0.5)
+	cabin_door_modal.add_child(paper)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(115, 78)
+	vb.size = Vector2(730, 464)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 16)
+	paper.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Pasador Antiguo de la Cabaña"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.20, 0.13, 0.06))
+	head.add_child(title)
+	var cl := _styled_pill_button("X")
+	cl.pressed.connect(func() -> void: cabin_door_modal.visible = false)
+	head.add_child(cl)
+
+	var riddle := Label.new()
+	riddle.text = "“Para abrir el refugio del bosque, ordená el ciclo que sostiene la vida:\nde la luz que despierta, al agua que nutre, al brote que nace, hasta el árbol que da sombra.”"
+	riddle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	riddle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	riddle.add_theme_font_override("font", font_calligraphic)
+	riddle.add_theme_font_size_override("font_size", 31)
+	riddle.add_theme_color_override("font_color", Color(0.24, 0.16, 0.08))
+	vb.add_child(riddle)
+
+	var d_row := HBoxContainer.new()
+	d_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	d_row.add_theme_constant_override("separation", 22)
+	vb.add_child(d_row)
+
+	var syms := ["I. SOL", "II. AGUA", "III. BROTE", "IV. ÁRBOL"]
+	cabin_dial_btns.clear()
+	for i in range(4):
+		var db := _styled_pill_button(syms[state["cabin_dials"][i]])
+		db.custom_minimum_size = Vector2(148, 86)
+		db.add_theme_font_size_override("font_size", 22)
+		var idx := i
+		db.pressed.connect(func() -> void:
+			if state["cabin_unlocked"]:
+				return
+			var dials: Array = state["cabin_dials"]
+			dials[idx] = (int(dials[idx]) + 1) % 4
+			audio.play_sfx("click")
+			for k in range(4):
+				cabin_dial_btns[k].text = syms[dials[k]]
+			if dials[0] == 0 and dials[1] == 1 and dials[2] == 2 and dials[3] == 3:
+				state["cabin_unlocked"] = true
+				audio.play_sfx("chime")
+				cabin_feedback_lbl.text = "¡Clac! El pasador cedió. Abriendo la puerta..."
+				_add_journal("Cabaña del Guardabosques: Destrabaste la puerta ordenando el ciclo natural (Sol → Agua → Brote → Árbol).")
+				get_tree().create_timer(0.75).timeout.connect(func() -> void:
+					cabin_door_modal.visible = false
+					_switch_scene("cabana_interior")
+				)
+		)
+		cabin_dial_btns.append(db)
+		d_row.add_child(db)
+
+	cabin_feedback_lbl = Label.new()
+	cabin_feedback_lbl.text = "Tocá cada disco de madera para girar su símbolo."
+	cabin_feedback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cabin_feedback_lbl.add_theme_font_override("font", font_hand_bold)
+	cabin_feedback_lbl.add_theme_font_size_override("font_size", 19)
+	cabin_feedback_lbl.add_theme_color_override("font_color", Color(0.32, 0.22, 0.12))
+	vb.add_child(cabin_feedback_lbl)
+
+func _open_cabin_door_modal() -> void:
+	var syms := ["I. SOL", "II. AGUA", "III. BROTE", "IV. ÁRBOL"]
+	for k in range(4):
+		cabin_dial_btns[k].text = syms[state["cabin_dials"][k]]
+	cabin_door_modal.visible = true
+
+func _build_tree_modal() -> void:
+	tree_modal = _make_modal_backdrop()
+	var satchel := TextureRect.new()
+	satchel.texture = tex_backpack_panel
+	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	satchel.size = Vector2(1040, 610)
+	satchel.position = Vector2((VIEW_W - 1040) * 0.5, (VIEW_H - 610) * 0.5)
+	tree_modal.add_child(satchel)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(76, 62)
+	vb.size = Vector2(888, 486)
+	vb.add_theme_constant_override("separation", 18)
+	satchel.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Cavidad del Árbol Antiguo"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.20, 0.14, 0.08))
+	head.add_child(title)
+	var cl := _styled_pill_button("X")
+	cl.pressed.connect(func() -> void: tree_modal.visible = false)
+	head.add_child(cl)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 20)
+	vb.add_child(row)
+
+	_add_tree_step(row, "key", "1. Sello de Bronce", "Cerrado", "Usar Llave", func() -> void:
+		if not (state["inventory"] as Array).has("llave"):
+			tree_feedback_lbl.text = "Necesitás la Llave antigua de bronce (está entre las raíces del árbol izquierdo en el Puesto)."
+			return
+		state["tree_puzzle"]["key"] = true
+		audio.play_sfx("click")
+		tree_feedback_lbl.text = "¡El sello antiguo de bronce se abrió!"
+		_refresh_tree_ui()
+	)
+	_add_tree_step(row, "seed", "2. Cavidad Viva", "Vacía", "Plantar Semilla", func() -> void:
+		if not state["tree_puzzle"]["key"]:
+			tree_feedback_lbl.text = "Primero abrí el sello de bronce con la llave antigua."
+			return
+		if not (state["inventory"] as Array).has("semilla"):
+			tree_feedback_lbl.text = "Falta la Semilla luminosa (buscala cerca del arroyo o entre los hongos)."
+			return
+		state["tree_puzzle"]["seed"] = true
+		audio.play_sfx("chime")
+		tree_feedback_lbl.text = "Plantaste la Semilla luminosa en el corazón del árbol."
+		_refresh_tree_ui()
+	)
+	_add_tree_step(row, "orbs", "3. Orbes de Memoria", "0 / 3", "Despertar Árbol", func() -> void:
+		if not (state["tree_puzzle"]["key"] and state["tree_puzzle"]["seed"]):
+			tree_feedback_lbl.text = "Primero abrí el sello y plantá la semilla luminosa."
+			return
+		var cnt := (state["orbs_collected"] as Array).size()
+		if cnt < 3:
+			tree_feedback_lbl.text = "Todavía te faltan orbes por reunir con el farol (%d/3)." % cnt
+			return
+		state["tree_puzzle"]["awakened"] = true
+		state["phase"] = "complete"
+		audio.play_sfx("orb")
+		tree_modal.visible = false
+		_finish_chapter_one()
+	)
+
+	tree_feedback_lbl = Label.new()
+	tree_feedback_lbl.text = "Explorá la noche con tu farol y usá los objetos antiguos guardados en tu mochila."
+	tree_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tree_feedback_lbl.add_theme_font_override("font", font_hand_bold)
+	tree_feedback_lbl.add_theme_font_size_override("font_size", 20)
+	tree_feedback_lbl.add_theme_color_override("font_color", Color(0.24, 0.17, 0.10))
+	vb.add_child(tree_feedback_lbl)
+
+func _add_tree_step(parent_row: HBoxContainer, key: String, title_t: String, status_t: String, btn_t: String, cb: Callable) -> void:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(255, 230)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.95, 0.89, 0.95)
+	sb.border_color = Color(0.58, 0.46, 0.32, 0.9)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", sb)
+
+	var cv := VBoxContainer.new()
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_theme_constant_override("separation", 12)
+	card.add_child(cv)
+
+	var tl := Label.new()
+	tl.text = title_t
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tl.add_theme_font_override("font", font_hand_bold)
+	tl.add_theme_font_size_override("font_size", 21)
+	tl.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
+	cv.add_child(tl)
+
+	var sl := Label.new()
+	sl.text = status_t
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sl.add_theme_font_override("font", font_hand)
+	sl.add_theme_font_size_override("font_size", 17)
+	sl.add_theme_color_override("font_color", Color(0.38, 0.30, 0.22))
+	cv.add_child(sl)
+	tree_status_lbls[key] = sl
+
+	var b := _primary_green_button(btn_t)
+	b.pressed.connect(cb)
+	cv.add_child(b)
+	parent_row.add_child(card)
+
+func _open_tree_modal() -> void:
+	if not state["lantern_equipped"]:
+		_set_dialogue(state["player_name"], "player", "enojo", "Siento un relieve antiguo en el tronco, pero necesito encender mi Farol desde la Mochila para verlo bien.")
+		return
+	_refresh_tree_ui()
+	tree_modal.visible = true
+
+func _refresh_tree_ui() -> void:
+	var tp: Dictionary = state["tree_puzzle"]
+	(tree_status_lbls["key"] as Label).text = "Sello abierto (OK)" if tp["key"] else "Cerrado con llave"
+	(tree_status_lbls["seed"] as Label).text = "Semilla plantada (OK)" if tp["seed"] else "Esperando semilla"
+	(tree_status_lbls["orbs"] as Label).text = "%d / 3 reunidos" % (state["orbs_collected"] as Array).size()
+
+func _collect_night_orb(orb_id: String, lore: String) -> void:
+	if not state["lantern_equipped"]:
+		_set_dialogue(state["player_name"], "player", "enojo", "Primero tengo que encender mi Farol desde la Mochila para acercarme a esa luz.")
+		return
+	if not (state["orbs_collected"] as Array).has(orb_id):
+		(state["orbs_collected"] as Array).append(orb_id)
+	if night_orb_nodes.has(orb_id) and is_instance_valid(night_orb_nodes[orb_id]):
+		(night_orb_nodes[orb_id] as Node).queue_free()
+	audio.play_sfx("orb")
+	var cnt := (state["orbs_collected"] as Array).size()
+	_add_journal("Orbe de Memoria (%d/3): %s" % [cnt, lore])
+	objective_lbl.text = "Objetivo: Reuniste los 3 orbes. Inspeccioná el tronco del gran árbol" if cnt == 3 else "Objetivo: Buscá los 3 orbes con el farol (%d/3)" % cnt
+	_set_dialogue(state["player_name"], "player", "asombro", "%s (%d de 3 orbes reunidos)." % [lore, cnt])
+
+func _finish_chapter_one() -> void:
+	_add_journal("Fin del Capítulo 1: Despertaste el Árbol del Umbral y abriste la senda hacia el Observatorio de las Copas.")
+	_open_scroll("Epílogo · Capítulo 1 Completado", "El Despertar del Umbral", [
+		"Al liberar los tres orbes sobre la semilla recién plantada, un haz tibio subió por la corteza del árbol antiguo como si el bosque volviera a respirar profundo después de muchos años.\n\nLas espirales talladas en la madera dibujaron en el aire un sendero de luces hacia lo alto de la montaña, donde asoma el viejo Observatorio de las Copas.",
+		"—¿Ves, %s? —murmuró el Maestro Arquímedes mientras el agua cantaba detrás—. No hiciste magia de la nada: escuchaste, entendiste cómo se cierra un circuito, guardaste herramientas olvidadas y te animaste a mirar en la oscuridad.\n\nEl Capítulo 1 ha concluido... y la senda hacia el Capítulo 2 está abierta." % state["player_name"]
+	], "Seguir explorando", func() -> void:
+		objective_lbl.text = "Capítulo 1 completado — Camino al Observatorio desbloqueado"
+		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "¡Magnífico trabajo, %s! Con la lupa, la brújula y el mapa del guardabosques ya estamos listos para emprender el Capítulo 2." % state["player_name"])
+	)
+
+# ---------------- DIALOGUES & LIP-SYNC ----------------
+
+func _set_dialogue(speaker: String, char_key: String, mood: String, text: String, choices: Array = []) -> void:
+	dialogue_panel.visible = true
+	speaker_lbl.text = speaker
+	full_dialogue_text = text
+	typed_chars = 0
+	type_accum = 0.0
+	is_typing = true
+	active_char_key = char_key
+	pending_choices = choices
+
+	for c in choices_box.get_children():
+		c.queue_free()
+
+	player_puppet.is_speaking = (char_key == "player")
+	chipy_puppet.is_speaking = (char_key == "chipy")
+	buho_puppet.is_speaking = (char_key == "buho")
+	buho_puppet.set_beak_open(false)
+
+	if char_key == "":
+		portrait_rect.visible = false
+		active_closed_tex = null
+		active_open_tex = null
+	else:
+		var resolved := (state["avatar"] as String) if char_key == "player" else char_key
+		active_closed_tex = load("res://assets/expresiones/%s_%s.jpg" % [resolved, mood])
+		if char_key == "buho":
+			active_open_tex = load("res://assets/expresiones/buho_%s_open.jpg" % mood)
+		else:
+			active_open_tex = load("res://assets/expresiones/%s_hablando.jpg" % resolved)
+		portrait_rect.texture = active_closed_tex
+		portrait_rect.visible = true
+
+	dialogue_lbl.text = ""
+
+func _finish_typing_now() -> void:
+	is_typing = false
+	dialogue_lbl.text = full_dialogue_text
+	if active_closed_tex:
+		portrait_rect.texture = active_closed_tex
+	player_puppet.is_speaking = false
+	chipy_puppet.is_speaking = false
+	buho_puppet.is_speaking = false
+	buho_puppet.set_beak_open(false)
+
+	for c in choices_box.get_children():
+		c.queue_free()
+	for ch in pending_choices:
+		var b := _styled_pill_button(ch["label"])
+		var callback: Callable = ch["cb"]
+		b.pressed.connect(callback)
+		choices_box.add_child(b)
+
+func _process(delta: float) -> void:
+	if not is_typing:
+		return
+	type_accum += delta
+	var chars_to_advance := int(type_accum / 0.024)
+	if chars_to_advance <= 0:
+		return
+	type_accum -= float(chars_to_advance) * 0.024
+	typed_chars = mini(full_dialogue_text.length(), typed_chars + chars_to_advance)
+	dialogue_lbl.text = full_dialogue_text.substr(0, typed_chars)
+
+	lip_timer += float(chars_to_advance) * 0.024
+	if active_closed_tex and active_open_tex and lip_timer >= 0.085:
+		lip_timer = 0.0
+		var cur_ch := full_dialogue_text.substr(maxi(0, typed_chars - 1), 1).to_lower()
+		var is_vowel := cur_ch in ["a", "e", "i", "o", "u", "á", "é", "í", "ó", "ú"]
+		var is_pause := cur_ch in [" ", ".", ",", ";", ":", "!", "?"]
+		if is_pause:
+			lip_is_open = false
+		elif is_vowel:
+			lip_is_open = not lip_is_open
+		else:
+			lip_is_open = false
+		portrait_rect.texture = active_open_tex if lip_is_open else active_closed_tex
+		if active_char_key == "buho":
+			buho_puppet.set_beak_open(lip_is_open)
+
+	if typed_chars >= full_dialogue_text.length():
+		_finish_typing_now()
+
+func _talk_to_chipy() -> void:
+	if state["phase"] == "night" or state["phase"] == "complete":
+		var eq: bool = state["lantern_equipped"]
+		_set_dialogue(
+			"Chipy", "chipy", "asombro" if eq else "enojo",
+			("¡Guau, %s! Con esa luz tibia ya no asustan las sombras. ¡Mirá cómo brillan los orbes y las espirales del gran árbol!" % state["player_name"]) if eq else "Mmm... cayó la noche. No tengo miedo, ¿eh?, pero esas sombras parecen gigantes... ¿No tenés un farol en tu mochila?"
+		)
+		return
+
+	if not state["met_chipy"]:
+		state["met_chipy"] = true
+		_set_dialogue(
+			"Chipy", "chipy", "enojo",
+			"¡No está! ¡Ayer había un arroyo acá y hoy hay puro barro seco! ¡Epa! ¿Y vos quién sos? ¿Venís con los de las máquinas grandes?",
+			[
+				{"label": "“Tranquila, solo seguí una luz hasta acá.”", "cb": _after_chipy_intro},
+				{"label": "“Hola, soy %s. ¿Por qué se secó el arroyo?”" % state["player_name"], "cb": _after_chipy_intro}
+			]
+		)
+	elif not state["circuit"]["solved"]:
+		_set_dialogue("Chipy", "chipy", "enojo", "¡Sin agua el musgo se seca y me quedo sin escondites! Yo guardé un cable brillante bien adentro del tronco hueco... y por el sendero del fondo se llega a la vieja compuerta.")
+	else:
+		_set_dialogue("Chipy", "chipy", "alegre", "¡Agua fresca otra vez! ¡Sos increíble, %s!" % state["player_name"])
+
+func _after_chipy_intro() -> void:
+	state["met_arquimedes"] = true
+	buho_puppet.visible = true
+	objective_lbl.text = "Objetivo: Explorá el claro y descubrí el sendero del fondo hacia la compuerta"
+	_add_journal("Ecología del Claro: Sin el arroyo, el musgo y los insectos desaparecen, alterando todo el hábitat de Chipy.")
+	_set_dialogue(
+		"Maestro Arquímedes", "buho", "alegre",
+		"Respirá hondo, Chipy. Bienvenido al Claro del Umbral, %s. Si caminás por el sendero del fondo llegarás a la vieja compuerta del puesto de guardabosques: quedó cerrada y sin energía cuando ampliaron la ruta." % state["player_name"],
+		[
+			{"label": "“¿Qué necesito para abrirla?”", "cb": _reply_arquimedes_how},
+			{"label": "Preguntar algo filosófico", "cb": _reply_arquimedes_philo}
+		]
+	)
+
+func _reply_arquimedes_how() -> void:
+	_set_dialogue("Maestro Arquímedes", "buho", "alegre", "Tendrás que cerrar un circuito eléctrico sencillo: fuente solar, cable conductor y destrabar la palanca. Observá cada rincón con calma y guardá en tu mochila lo que parezca olvidado.")
+
+func _reply_arquimedes_philo() -> void:
+	_add_journal("Reflexión de Arquímedes: Cuidar un lugar empieza por notar las conexiones invisibles que lo sostienen.")
+	_set_dialogue("Maestro Arquímedes", "buho", "enojo", "Dime, %s: ¿crees que un bosque deja de importar solo porque la ciudad deja de mirarlo? A veces creemos que lo lejano es ajeno, hasta que comprendemos que toda vida está entrelazada." % state["player_name"])
+
+func _talk_to_arquimedes() -> void:
+	if state["phase"] == "night" or state["phase"] == "complete":
+		var eq: bool = state["lantern_equipped"]
+		_set_dialogue(
+			"Maestro Arquímedes", "buho", "asombro" if eq else "alegre",
+			("Bien hecho, %s. Reuní los 3 Orbes de Memoria con tu farol y luego inspeccioná las espirales luminosas en el tronco del gran árbol." % state["player_name"]) if eq else "La noche no viene a ocultar nada; viene a revelar lo que el sol encandila. Encendé el Farol cálido desde tu Mochila."
+		)
+	else:
+		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "La energía eléctrica es como el agua del arroyo: si el camino está cortado en un punto, no puede dar la vuelta completa. Explorá el claro y buscá el sendero del fondo.")
+
+func _add_journal(entry: String) -> void:
+	if not (state["journal"] as Array).has(entry):
+		(state["journal"] as Array).append(entry)
+
+# ---------------- START SCREEN ----------------
+
+func _build_start_screen() -> void:
+	start_screen = Control.new()
+	start_screen.size = Vector2(VIEW_W, VIEW_H)
+	ui_layer.add_child(start_screen)
+
+	var bg_tex := TextureRect.new()
+	bg_tex.texture = load("res://assets/fondos/escena_1_claro_dia.jpg")
+	bg_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_tex.size = Vector2(VIEW_W, VIEW_H)
+	bg_tex.modulate = Color(0.58, 0.56, 0.50, 1.0)
+	start_screen.add_child(bg_tex)
+
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(920, 760)
+	paper.position = Vector2((VIEW_W - 920) * 0.5, (VIEW_H - 760) * 0.5)
+	start_screen.add_child(paper)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(125, 104)
+	vb.size = Vector2(670, 560)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 12)
+	paper.add_child(vb)
+
+	var ey := Label.new()
+	ey.text = "AVENTURA ILUSTRADA EN GODOT 4 · CAPÍTULO 1"
+	ey.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ey.add_theme_font_override("font", font_hand_bold)
+	ey.add_theme_font_size_override("font_size", 17)
+	ey.add_theme_color_override("font_color", Color(0.34, 0.46, 0.33))
+	vb.add_child(ey)
+
+	var ti := Label.new()
+	ti.text = "El Claro del Umbral"
+	ti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ti.add_theme_font_override("font", font_calligraphic)
+	ti.add_theme_font_size_override("font_size", 64)
+	ti.add_theme_color_override("font_color", Color(0.18, 0.12, 0.06))
+	vb.add_child(ti)
+
+	var nl := Label.new()
+	nl.text = "¿Cómo te llamás?"
+	nl.add_theme_font_override("font", font_hand_bold)
+	nl.add_theme_font_size_override("font_size", 20)
+	nl.add_theme_color_override("font_color", Color(0.22, 0.15, 0.08))
+	vb.add_child(nl)
+
+	name_input = LineEdit.new()
+	name_input.placeholder_text = "Escribí tu nombre..."
+	name_input.max_length = 20
+	name_input.add_theme_font_override("font", font_hand)
+	name_input.add_theme_font_size_override("font_size", 22)
+	name_input.add_theme_color_override("font_color", Color(0.16, 0.11, 0.06))
+	var le_sb := StyleBoxFlat.new()
+	le_sb.bg_color = Color(0.99, 0.97, 0.92, 0.95)
+	le_sb.border_color = Color(0.58, 0.46, 0.32, 0.9)
+	le_sb.set_border_width_all(2)
+	le_sb.set_corner_radius_all(10)
+	le_sb.content_margin_left = 14
+	le_sb.content_margin_top = 8
+	le_sb.content_margin_bottom = 8
+	name_input.add_theme_stylebox_override("normal", le_sb)
+	name_input.add_theme_stylebox_override("focus", le_sb)
+	name_input.text_submitted.connect(func(_t: String) -> void: _start_adventure())
+	vb.add_child(name_input)
+
+	var av_row := HBoxContainer.new()
+	av_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	av_row.add_theme_constant_override("separation", 24)
+	vb.add_child(av_row)
+
+	boy_card_btn = _make_avatar_card("res://assets/personaje_base.png", "Viajero", true, func() -> void:
+		state["avatar"] = "boy"
+		_update_avatar_selection()
+	)
+	girl_card_btn = _make_avatar_card("res://assets/personaje_femenino.png", "Viajera", false, func() -> void:
+		state["avatar"] = "girl"
+		_update_avatar_selection()
+	)
+	av_row.add_child(boy_card_btn)
+	av_row.add_child(girl_card_btn)
+
+	var st_btn := _primary_green_button("Comenzar la aventura")
+	st_btn.pressed.connect(_start_adventure)
+	vb.add_child(st_btn)
+
+func _make_avatar_card(img_p: String, label_t: String, selected: bool, cb: Callable) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(210, 235)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.pressed.connect(cb)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.size = Vector2(210, 225)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(vb)
+
+	var tr := TextureRect.new()
+	tr.texture = load(img_p)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(180, 175)
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(tr)
+
+	var lb := Label.new()
+	lb.text = label_t
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.add_theme_font_override("font", font_hand_bold)
+	lb.add_theme_font_size_override("font_size", 20)
+	lb.add_theme_color_override("font_color", Color(0.18, 0.12, 0.06))
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(lb)
+
+	_style_avatar_btn(b, selected)
+	return b
+
+func _style_avatar_btn(b: Button, selected: bool) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.91, 0.96, 0.90, 0.96) if selected else Color(0.99, 0.97, 0.92, 0.86)
+	sb.border_color = Color(0.34, 0.48, 0.33, 1.0) if selected else Color(0.62, 0.50, 0.36, 0.8)
+	sb.set_border_width_all(3 if selected else 2)
+	sb.set_corner_radius_all(14)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", sb)
+	b.add_theme_stylebox_override("pressed", sb)
+
+func _update_avatar_selection() -> void:
+	_style_avatar_btn(boy_card_btn, state["avatar"] == "boy")
+	_style_avatar_btn(girl_card_btn, state["avatar"] == "girl")
+
+func _start_adventure() -> void:
+	var raw := name_input.text.strip_edges()
+	if raw == "":
+		raw = "Viajera" if state["avatar"] == "girl" else "Viajero"
+	state["player_name"] = raw
+
+	player_puppet.setup(state["avatar"], raw, false)
+	player_puppet.position = Vector2(420, 900)
+	player_puppet.set_target_height_px(_compute_depth_height(900.0))
+
+	start_screen.visible = false
+	world_root.visible = true
+	hud_bar.visible = true
+	audio.set_mode("day")
+
+	_open_scroll(
+		"Prólogo · Crónica del Umbral",
+		"El Otro Lado de las Raíces",
+		[
+			"Durante años, el pueblo de Valle Alto convivió en paz con el gran bosque del norte. Pero en los últimos meses todo empezó a cambiar demasiado rápido: calles nuevas, máquinas pesadas, muros de cemento y faroles que borran las estrellas.\n\nPara casi todos los adultos era simplemente “progreso”. Pero %s notaba algo que nadie más parecía escuchar: cada mañana había menos pájaros cerca de casa, y el arroyo llegaba casi sin agua." % raw,
+			"Una tarde de aire tibio, buscando un poco de silencio lejos del ruido de las obras, %s caminó hasta el viejo alambrado del fondo, donde terminan los patios y empiezan los robles antiguos.\n\nAllí, flotando entre dos troncos cubiertos de musgo, apareció una pequeña esfera de luz dorada que avanzó despacio hacia un arco natural formado por raíces gigantes." % raw,
+			"Sin pensarlo demasiado, %s se agachó con su mochila al hombro y cruzó bajo el arco de raíces.\n\nAl instante, el sonido lejano de los camiones desapareció por completo. Del otro lado se abría un claro antiguo, tibio y vivo... aunque su arroyo estaba seco, y alguien parecía estar a punto de perder la paciencia." % raw
+		],
+		"Entrar al Claro",
+		func() -> void:
+			objective_lbl.text = "Objetivo: Caminá por el sendero y hablá con Chipy"
+			_set_dialogue(raw, "player", "asombro", "¡Guau! El ruido de la ciudad desapareció por completo... Las hojas caen en silencio y se ven pájaros a lo lejos, aunque el arroyo está seco. Allá hay una ardilla bastante alterada.")
+	)

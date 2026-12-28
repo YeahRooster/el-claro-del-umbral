@@ -2,3 +2,5 @@ server.py
 HISTORIA_Y_DISENO.md
 guion_capitulo_1.md
 assets/referencias/
+godot_project/
+*.bat
