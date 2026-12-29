@@ -51,7 +51,7 @@ func set_scene_mode(scene_name: String) -> void:
 
 	if scene_name.begins_with("cabana"):
 		_spawn_cabin_dust(scene_name.ends_with("noche"))
-	elif scene_name == "claro_dia" or scene_name == "compuerta_dia":
+	elif scene_name == "claro_dia" or scene_name == "compuerta_dia" or scene_name.begins_with("invernadero"):
 		# Pre-seed a few leaves already falling so the forest feels alive immediately
 		for _i in range(5):
 			_spawn_leaf(randf_range(80.0, 680.0))
@@ -98,7 +98,7 @@ func _spawn_leaf(start_y: float = -30.0) -> void:
 	})
 
 func _spawn_bird_flock() -> void:
-	if current_scene != "claro_dia" and current_scene != "compuerta_dia":
+	if current_scene != "claro_dia" and current_scene != "compuerta_dia" and not current_scene.begins_with("invernadero"):
 		return
 	var going_right := randf() > 0.35
 	var count := 1 + (randi() % 3)
@@ -149,8 +149,8 @@ func _process(delta: float) -> void:
 			_spawn_leaf(-30.0)
 			leaf_timer = randf_range(1.6, 3.4) if current_scene.ends_with("noche") else randf_range(0.85, 1.9)
 
-	# Spawn distant flying birds during daytime
-	if current_scene == "claro_dia" or current_scene == "compuerta_dia":
+	# Spawn distant flying birds during daytime / misty dawn
+	if current_scene == "claro_dia" or current_scene == "compuerta_dia" or current_scene.begins_with("invernadero"):
 		bird_timer -= delta
 		if bird_timer <= 0.0:
 			_spawn_bird_flock()

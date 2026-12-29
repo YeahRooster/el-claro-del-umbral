@@ -49,10 +49,20 @@ var state := {
 	},
 	"visited_observatorio": false,
 	"obs_puzzle": {
+		"stone_cleaned": false,
 		"stone_read": false,
 		"lens_inspected": false,
 		"compass_calibrated": false,
 		"rings": [1, 2, 0], # objetivo: [0, 0, 0]
+		"solved": false
+	},
+	"bark_inspected": false,
+	"visited_invernadero": false,
+	"greenhouse_puzzle": {
+		"code_digits": [1, 0, 0], # objetivo: [4, 2, 7]
+		"door_unlocked": false,
+		"filter_placed": false,
+		"valve_opened": false,
 		"solved": false
 	}
 }
@@ -61,7 +71,17 @@ const ITEMS := {
 	"rama": {
 		"img": "res://assets/objetos/rama.png",
 		"name": "Rama resistente",
-		"desc": "Una rama firme de madera antigua cubierta de musgo. Ideal para hacer palanca o destrabar mecanismos."
+		"desc": "Rama larga y firme cubierta de musgo. Sirve para hacer palanca o combinarla con un gancho."
+	},
+	"gancho": {
+		"img": "res://assets/objetos/gancho.png",
+		"name": "Gancho con cordel",
+		"desc": "Gancho antiguo de hierro atado a una soga de cáñamo. Podés combinarlo con una rama larga."
+	},
+	"vara_gancho": {
+		"img": "res://assets/objetos/vara_gancho.png",
+		"name": "Vara con gancho",
+		"desc": "Herramienta armada por vos: ideal para alcanzar objetos altos en techos y hacer palanca."
 	},
 	"cable": {
 		"img": "res://assets/objetos/cable.png",
@@ -73,10 +93,30 @@ const ITEMS := {
 		"name": "Celda solar",
 		"desc": "Pequeño panel del antiguo puesto de guardabosques. Todavía genera corriente con la luz del día."
 	},
+	"farol_apagado": {
+		"img": "res://assets/objetos/farol_apagado.png",
+		"name": "Farol de bronce apagado",
+		"desc": "Hermoso farol antiguo, pero está vacío y sin fuego. Combinálo en la mochila con vela y fósforos."
+	},
+	"fosforos": {
+		"img": "res://assets/objetos/fosforos.png",
+		"name": "Vela y caja de fósforos",
+		"desc": "Fósforos secos de madera y una vela de cera de abeja. Ideales para encender un farol apagado."
+	},
 	"farol": {
 		"img": "res://assets/objetos/farol.png",
-		"name": "Farol cálido",
-		"desc": "Un farol de bronce y madera con llama dorada. Ilumina la noche mágica sin asustar al bosque."
+		"name": "Farol cálido encendido",
+		"desc": "Farol de bronce con vela encendida por vos. Ilumina la noche mágica sin asustar al bosque."
+	},
+	"pano": {
+		"img": "res://assets/objetos/pano.png",
+		"name": "Paño de lino seco",
+		"desc": "Lienzo rústico limpio. Si lo mojás en el agua limpia del arroyo servirá para quitar resina vieja."
+	},
+	"pano_humedo": {
+		"img": "res://assets/objetos/pano_humedo.png",
+		"name": "Paño de lino húmedo",
+		"desc": "Humedecido con agua fresca del arroyo. Perfecto para limpiar placas de piedra y lentes antiguos."
 	},
 	"semilla": {
 		"img": "res://assets/objetos/semilla.png",
@@ -91,7 +131,7 @@ const ITEMS := {
 	"lupa": {
 		"img": "res://assets/objetos/lupa.png",
 		"name": "Lupa de latón",
-		"desc": "Lupa de botánico muy cuidada. Servirá en próximos escenarios para examinar rastros e inscripciones diminutas."
+		"desc": "Lupa de botánico muy cuidada. Revela inscripciones diminutas en piedra o talladas en corteza."
 	},
 	"brujula": {
 		"img": "res://assets/objetos/brujula.png",
@@ -101,9 +141,55 @@ const ITEMS := {
 	"mapa": {
 		"img": "res://assets/objetos/mapa.png",
 		"name": "Mapa del Guardabosques",
-		"desc": "Pergamino trazado a mano que conecta el Claro del Umbral con el antiguo Observatorio de las Copas."
+		"desc": "Pergamino trazado a mano que conecta el Claro, el Observatorio y el Invernadero del Humedal."
+	},
+	"frasco": {
+		"img": "res://assets/objetos/frasco.png",
+		"name": "Frasco cilíndrico vacío",
+		"desc": "Cilindro de vidrio con bordes de bronce para armar un filtro. Combinálo con grava, carbón y raíces."
+	},
+	"carbon": {
+		"img": "res://assets/objetos/carbon.png",
+		"name": "Carbón vegetal y grava",
+		"desc": "Piedritas de río y carbón natural que retienen sedimentos e impurezas del agua."
+	},
+	"raices": {
+		"img": "res://assets/objetos/raices.png",
+		"name": "Raíces acuáticas vivas",
+		"desc": "Juncos del invernadero cuyas raíces oxigenan y purifican naturalmente el agua del humedal."
+	},
+	"frasco_carbon": {
+		"img": "res://assets/objetos/frasco.png",
+		"name": "Frasco con grava y carbón",
+		"desc": "Ya tiene las dos capas minerales. Combinálo en la mochila con las Raíces acuáticas vivas."
+	},
+	"frasco_raices": {
+		"img": "res://assets/objetos/frasco.png",
+		"name": "Frasco con raíces acuáticas",
+		"desc": "Ya tiene las plantas purificadoras. Combinálo en la mochila con el Carbón vegetal y grava."
+	},
+	"mezcla_filtrante": {
+		"img": "res://assets/objetos/carbon.png",
+		"name": "Capas filtrantes reunidas",
+		"desc": "Grava, carbón y raíces listas. Combinálas en la mochila con el Frasco cilíndrico vacío."
+	},
+	"biofiltro": {
+		"img": "res://assets/objetos/biofiltro.png",
+		"name": "Biofiltro Vivo del Humedal",
+		"desc": "Filtro natural completo en tres capas (grava, carbón y raíces vivas) listo para purificar el estanque."
 	}
 }
+
+const RECIPES := [
+	{"a": "rama", "b": "gancho", "result": "vara_gancho", "msg": "¡Ataste el gancho a la rama! Creaste una Vara con gancho para alcanzar lugares altos."},
+	{"a": "farol_apagado", "b": "fosforos", "result": "farol", "msg": "¡Colocaste la vela y la encendiste con los fósforos! Ya tenés el Farol cálido encendido."},
+	{"a": "frasco", "b": "carbon", "result": "frasco_carbon", "msg": "Colocaste la grava abajo y el carbón vegetal en el centro del cilindro. Falta sumar las raíces acuáticas."},
+	{"a": "frasco", "b": "raices", "result": "frasco_raices", "msg": "Acomodaste las raíces acuáticas en el cilindro. Falta sumar la base de carbón vegetal y grava."},
+	{"a": "carbon", "b": "raices", "result": "mezcla_filtrante", "msg": "Preparaste las capas naturales de filtrado. Ahora combinálas con el Frasco cilíndrico vacío."},
+	{"a": "frasco_carbon", "b": "raices", "result": "biofiltro", "msg": "¡Armaste el Biofiltro Vivo del Humedal! Tres capas naturales listas para purificar el agua."},
+	{"a": "frasco_raices", "b": "carbon", "result": "biofiltro", "msg": "¡Armaste el Biofiltro Vivo del Humedal! Tres capas naturales listas para purificar el agua."},
+	{"a": "mezcla_filtrante", "b": "frasco", "result": "biofiltro", "msg": "¡Armaste el Biofiltro Vivo del Humedal! Tres capas naturales listas para purificar el agua."}
+]
 
 # Core Nodes
 var audio: NatureAudio
@@ -176,6 +262,8 @@ var pending_inspect_id: String = ""
 
 var backpack_modal: Control
 var backpack_grid: GridContainer
+var backpack_combine_lbl: Label
+var selected_combine_id: String = ""
 
 var journal_modal: Control
 var journal_vbox: VBoxContainer
@@ -201,6 +289,15 @@ var eyepiece_modal: Control
 var eyepiece_title_lbl: Label
 var eyepiece_desc_lbl: Label
 var obs_beacon_visual: Node2D
+
+var bark_zoom_modal: Control
+var greenhouse_lock_modal: Control
+var greenhouse_digit_lbls: Array[Label] = []
+var greenhouse_lock_feedback_lbl: Label
+var wetland_basin_modal: Control
+var wetland_status_lbls: Dictionary = {}
+var wetland_feedback_lbl: Label
+var wetland_murky_visual: Node2D
 
 # Scene hotspot nodes dictionary
 var item_nodes: Dictionary = {}
@@ -281,6 +378,7 @@ func _build_world() -> void:
 	world_root.add_child(night_orbs_visual)
 
 	_build_obs_beacon_visual()
+	_build_wetland_murky_visual()
 
 	ambient_vfx = AmbientVFX.new()
 	world_root.add_child(ambient_vfx)
@@ -356,14 +454,21 @@ func _any_modal_open() -> bool:
 		cabin_door_modal.visible or
 		tree_modal.visible or
 		(obs_modal != null and obs_modal.visible) or
-		(eyepiece_modal != null and eyepiece_modal.visible)
+		(eyepiece_modal != null and eyepiece_modal.visible) or
+		(bark_zoom_modal != null and bark_zoom_modal.visible) or
+		(greenhouse_lock_modal != null and greenhouse_lock_modal.visible) or
+		(wetland_basin_modal != null and wetland_basin_modal.visible)
 	)
 
 func _clamp_walk_point(mp: Vector2) -> Vector2:
 	var sc: String = state["scene"]
 	var is_night: bool = (state["time_of_day"] == "night")
 	var pt: Vector2
-	if sc == "observatorio":
+	if sc == "invernadero":
+		# Sendero plano de lajas de piedra: lejos de escalones izq (x >= 505),
+		# delante del invernadero (y >= 834) y a la izq del bordillo del estanque (x <= 1305).
+		pt = Vector2(clampf(mp.x, 505.0, 1305.0), clampf(mp.y, 834.0, 956.0))
+	elif sc == "observatorio":
 		# Seguir la curva real de la baranda izquierda (x=485..755 baja de y=872 a y=824),
 		# el borde trasero (y >= 824), el pedestal del telescopio (x > 1015, y >= 898..936) y la mesa de piedra (x <= 1215).
 		var x := clampf(mp.x, 485.0, 1215.0)
@@ -463,7 +568,10 @@ func _avoid_companion_overlap(pt: Vector2) -> Vector2:
 
 func _compute_depth_height(pos_y: float) -> float:
 	var sc: String = state["scene"]
-	if sc == "observatorio":
+	if sc == "invernadero":
+		var t := clampf((pos_y - 830.0) / 130.0, 0.0, 1.0)
+		return lerpf(350.0, 425.0, t)
+	elif sc == "observatorio":
 		var t := clampf((pos_y - 800.0) / 150.0, 0.0, 1.0)
 		return lerpf(340.0, 425.0, t)
 	elif sc == "cabana":
@@ -507,8 +615,16 @@ func _rebuild_scene_hotspots() -> void:
 		if not is_night:
 			_add_hidden_object("rama", Vector2(1650, 886), 98.0, -8.0, false)
 			_add_hidden_object("cable", Vector2(1148, 574), 44.0, 15.0, true)
-			_add_hidden_object("farol", Vector2(326, 658), 58.0, 0.0, false)
+			if not (state["inventory"] as Array).has("farol"):
+				_add_hidden_object("farol_apagado", Vector2(326, 658), 58.0, 0.0, false)
 			_add_hidden_object("semilla", Vector2(1348, 613), 36.0, -12.0, false)
+			# Marca diminuta tallada en la corteza del gran roble derecho
+			_add_bark_carving_hotspot(Vector2(1690, 560), Vector2(1545, 882))
+			# Si el agua ya fue restaurada, tocar el arroyo permite mojar el Paño de lino seco
+			if state["water_restored"] and (state["inventory"] as Array).has("pano"):
+				_add_invisible_zone(Vector2(860, 706), Vector2(250, 88), true, func() -> void:
+					player_puppet.walk_to(Vector2(860, 845), _compute_depth_height(845.0), _wet_linen_cloth_in_stream)
+				)
 			# Invisible natural trail zone leading upstream to Scene 2 (no text banner!)
 			_add_invisible_zone(Vector2(920, 505), Vector2(250, 165), false, func() -> void:
 				player_puppet.walk_to(Vector2(920, 838), _compute_depth_height(838.0), func() -> void:
@@ -516,14 +632,21 @@ func _rebuild_scene_hotspots() -> void:
 				)
 			)
 		else:
-			if not (state["inventory"] as Array).has("farol"):
-				_add_hidden_object("farol", Vector2(326, 658), 58.0, 0.0, false)
+			if not (state["inventory"] as Array).has("farol") and not (state["inventory"] as Array).has("farol_apagado"):
+				_add_hidden_object("farol_apagado", Vector2(326, 658), 58.0, 0.0, false)
 			if not (state["inventory"] as Array).has("semilla"):
 				_add_hidden_object("semilla", Vector2(710, 756), 36.0, 0.0, true)
 			_add_night_orb("o1", Vector2(250, 810), "Este orbe guarda el recuerdo del musgo húmedo despertando junto a las raíces.")
 			_add_night_orb("o2", Vector2(902, 658), "El agua recién liberada reflejó este orbe: cada arroyo conecta todo el bosque.")
 			_add_night_orb("o3", Vector2(1630, 788), "Un orbe tibio que flota en silencio, lejos del resplandor de la ciudad.")
 			_add_tree_altar(Vector2(1258, 550))
+			# Marca diminuta tallada en la corteza derecha del Gran Árbol (leíble con la Lupa)
+			_add_bark_carving_hotspot(Vector2(1375, 615), Vector2(1345, 795))
+			# Curva superior del arroyo para humedecer el Paño de lino si aún está seco
+			if (state["inventory"] as Array).has("pano"):
+				_add_invisible_zone(Vector2(745, 725), Vector2(180, 68), true, func() -> void:
+					_move_player_smart(Vector2(755, 804), _wet_linen_cloth_in_stream)
+				)
 			_add_portal_pill("<< Ir al Puesto", Vector2(230, 928), func() -> void:
 				_move_player_smart(Vector2(330, 818), func() -> void:
 					_switch_scene("compuerta")
@@ -531,9 +654,17 @@ func _rebuild_scene_hotspots() -> void:
 			)
 			if state["tree_puzzle"]["awakened"]:
 				_add_portal_pill("Subir al Observatorio (Cap. 2) >>", Vector2(960, 560), _try_enter_observatorio)
+			if state["obs_puzzle"]["solved"]:
+				_add_portal_pill("Invernadero del Humedal (Cap. 3) >>", Vector2(1590, 928), func() -> void:
+					_move_player_smart(Vector2(1510, 825), func() -> void:
+						_switch_scene("invernadero")
+					)
+				)
 	elif sc == "compuerta":
 		_add_hidden_object("celda", Vector2(438, 534), 54.0, -14.0, true)
 		_add_hidden_object("llave", Vector2(220, 664), 38.0, 38.0, true)
+		if not (state["inventory"] as Array).has("vara_gancho"):
+			_add_hidden_object("gancho", Vector2(775, 804), 56.0, 12.0, true)
 		# Cabin Door
 		_add_invisible_zone(Vector2(634, 496), Vector2(108, 165), true, func() -> void:
 			player_puppet.walk_to(Vector2(655, 670), _compute_depth_height(670.0), func() -> void:
@@ -563,11 +694,16 @@ func _rebuild_scene_hotspots() -> void:
 		_add_hidden_object("lupa", Vector2(1220, 670), 66.0, 22.0, true)
 		_add_hidden_object("brujula", Vector2(1506, 578), 48.0, -10.0, true)
 		_add_hidden_object("mapa", Vector2(1060, 332), 78.0, -5.0, true)
+		if not (state["inventory"] as Array).has("farol"):
+			_add_hidden_object("fosforos", Vector2(955, 426), 60.0, -6.0, false)
+		if not (state["inventory"] as Array).has("pano_humedo"):
+			_add_hidden_object("pano", Vector2(1042, 682), 62.0, 8.0, true)
 		# Open Ranger Diary on workbench
 		_add_invisible_zone(Vector2(1354, 654), Vector2(145, 75), true, func() -> void:
-			_add_journal("Diario del Guardabosques: El último guardabosques dejó su lupa, brújula y mapa esperando a alguien curioso.")
+			_add_journal("Diario del Guardabosques: Dejó su lupa, brújula, fósforos, paño y mapa, y anotó que talló la clave de 3 cifras del Invernadero en la corteza del gran roble del Claro.")
 			_open_scroll("Nota Encontrada · Cabaña del Guardabosques", "Última Entrada del Diario", [
-				"“14 de octubre — Hoy cerraron el presupuesto del puesto. Dicen que la ciudad necesita extender la ruta y que este bosque ya no hace falta vigilarlo.”\n\n“Dejo aquí mi lupa, mi brújula y el mapa del Observatorio de las Copas. Si alguna vez alguien cruza el Umbral con ojos curiosos y ganas de escuchar, estas herramientas le pertenecerán.”"
+				"“14 de octubre — Hoy cerraron el presupuesto del puesto. Dicen que la ciudad necesita extender la ruta y que este bosque ya no hace falta vigilarlo.”\n\n“Dejo aquí mis fósforos, un paño de lino, mi lupa, la brújula y el mapa del Observatorio de las Copas.”",
+				"“Posdata: Cerré con candado numérico el Viejo Invernadero del Humedal para proteger las raíces purificadoras. Por si alguna vez olvido las 3 cifras, las dejé talladas bien chiquitas junto a una hoja de helecho en la corteza derecha del gran roble del Claro, donde solo con mi lupa puedan leerse.”"
 			], "Cerrar diario")
 		)
 		# Exit Cabin Door
@@ -594,6 +730,36 @@ func _rebuild_scene_hotspots() -> void:
 		# Escalera de regreso al Claro nocturno
 		_add_portal_pill("<< Bajar al Claro", Vector2(220, 745), func() -> void:
 			player_puppet.walk_to(Vector2(488, 878), _compute_depth_height(878.0), func() -> void:
+				_switch_scene("claro")
+			)
+		)
+		if state["obs_puzzle"]["solved"]:
+			_add_portal_pill("Ir al Humedal (Cap. 3) >>", Vector2(655, 930), func() -> void:
+				player_puppet.walk_to(Vector2(560, 915), _compute_depth_height(915.0), func() -> void:
+					_switch_scene("invernadero")
+				)
+			)
+	elif sc == "invernadero":
+		var inv_arr: Array = state["inventory"]
+		if not inv_arr.has("frasco") and not inv_arr.has("frasco_carbon") and not inv_arr.has("frasco_raices") and not inv_arr.has("biofiltro") and not state["greenhouse_puzzle"]["filter_placed"]:
+			_add_hidden_object("frasco", Vector2(1306, 742), 50.0, 0.0, true)
+		if not inv_arr.has("carbon") and not inv_arr.has("frasco_carbon") and not inv_arr.has("mezcla_filtrante") and not inv_arr.has("biofiltro") and not state["greenhouse_puzzle"]["filter_placed"]:
+			_add_hidden_object("carbon", Vector2(236, 790), 74.0, -5.0, true)
+
+		# Puerta de hierro del Invernadero con cerradura numérica de bronce
+		_add_invisible_zone(Vector2(1085, 595), Vector2(165, 250), true, func() -> void:
+			player_puppet.walk_to(Vector2(1055, 840), _compute_depth_height(840.0), _interact_greenhouse_door)
+		)
+		# Estanque de filtrado del humedal y válvula reguladora de bronce
+		_add_invisible_zone(Vector2(1625, 735), Vector2(280, 195), true, func() -> void:
+			player_puppet.walk_to(Vector2(1295, 882), _compute_depth_height(882.0), func() -> void:
+				player_puppet.set_facing_left(false)
+				_open_wetland_basin_modal()
+			)
+		)
+		# Escalones de regreso al Claro
+		_add_portal_pill("<< Volver al Claro", Vector2(285, 708), func() -> void:
+			player_puppet.walk_to(Vector2(510, 848), _compute_depth_height(848.0), func() -> void:
 				_switch_scene("claro")
 			)
 		)
@@ -724,6 +890,10 @@ func _apply_lighting_for_scene() -> void:
 			# El mirador tiene sus dos faroles colgantes encendidos bajo el cielo estrellado
 			night_modulate.color = Color(0.84, 0.88, 0.98, 1.0)
 			lantern_light.visible = false
+		elif sc == "invernadero":
+			# Bruma azul-dorada previa al amanecer en la frontera del humedal
+			night_modulate.color = Color(0.90, 0.92, 0.98, 1.0)
+			lantern_light.visible = false
 		else:
 			night_modulate.color = Color(0.46, 0.54, 0.74, 1.0) if has_lantern else Color(0.28, 0.34, 0.50, 1.0)
 			lantern_light.visible = has_lantern
@@ -740,6 +910,8 @@ func _switch_scene(target_scene: String) -> void:
 	night_orbs_visual.visible = false
 	if obs_beacon_visual != null:
 		obs_beacon_visual.visible = false
+	if wetland_murky_visual != null:
+		wetland_murky_visual.visible = false
 	bg_sprite.material = null
 
 	if target_scene == "claro":
@@ -842,10 +1014,37 @@ func _switch_scene(target_scene: String) -> void:
 			state["visited_observatorio"] = true
 			_open_scroll("Capítulo 2 · Las Alturas del Bosque", "El Mirador del Observatorio", [
 				"Guiados por el Mapa del Guardabosques y la aguja fiel de la Brújula antigua, subieron por una escalera de madera y sogas tejida entre las ramas gigantes del roble mayor.\n\nAllí arriba, por encima del murmullo del arroyo, se abría una terraza circular frente a un mar de copas y estrellas. Un antiguo telescopio de bronce y una mesa de piedra tallada aguardaban en silencio.",
-				"—Aquí trabajábamos junto al último guardabosques —explicó el Maestro Arquímedes mirando el horizonte—. El resplandor blanco de la ciudad desorienta a las aves migratorias nocturnas. Si usamos tu Lupa en la mesa de piedra y calibramos el telescopio, podremos encender otra vez el Faro Estelar de luz ámbar."
+				"—Aquí trabajábamos junto al último guardabosques —explicó el Maestro Arquímedes mirando el horizonte—. El resplandor blanco de la ciudad desorienta a las aves migratorias nocturnas. Si limpiamos la resina vieja de la mesa de piedra, la leemos con tu Lupa y calibramos el telescopio, podremos encender otra vez el Faro Estelar de luz ámbar."
 			], "Explorar el Observatorio", func() -> void:
-				objective_lbl.text = "Objetivo: Examiná la mesa de piedra con la Lupa y calibrá el Telescopio"
-				_set_dialogue("Maestro Arquímedes", "buho", "asombro", "Inspeccioná primero los grabados diminutos de la mesa de piedra de la derecha usando tu Lupa de latón, %s." % state["player_name"])
+				objective_lbl.text = "Objetivo: Limpiá y examiná la mesa de piedra con la Lupa y calibrá el Telescopio"
+				_set_dialogue("Maestro Arquímedes", "buho", "asombro", "Inspeccioná primero la mesa de piedra de la derecha usando un Paño húmedo y tu Lupa de latón, %s." % state["player_name"])
+			)
+
+	elif target_scene == "invernadero":
+		audio.set_mode("gate")
+		_set_bg_texture("res://assets/fondos/escena_5_invernadero_humedal.jpg")
+		chipy_puppet.visible = true
+		chipy_puppet.position = Vector2(735, 825)
+		chipy_puppet.set_target_height_px(138.0)
+		buho_puppet.visible = true
+		buho_puppet.position = Vector2(885, 820)
+		buho_puppet.set_target_height_px(202.0)
+		badge_lbl.text = "Cap. 3 · Invernadero del Humedal · Bruma del Alba"
+		player_puppet.position = Vector2(545, 888)
+		player_puppet.set_target_height_px(_compute_depth_height(888.0))
+		_populate_ambient_night_orbs()
+		night_orbs_visual.visible = true
+		if wetland_murky_visual != null:
+			wetland_murky_visual.visible = not bool(state["greenhouse_puzzle"]["solved"])
+
+		if not state["visited_invernadero"]:
+			state["visited_invernadero"] = true
+			_open_scroll("Capítulo 3 · La Frontera del Bosque", "El Viejo Invernadero del Humedal", [
+				"Siguiendo lo que vieron por el ocular del telescopio, descendieron entre la bruma azul del alba hasta donde el bosque toca los primeros límites de Valle Alto.\n\nFrente a un sendero de lajas antiguas se alzaba la cúpula de hierro y vidrio del Viejo Invernadero. A su derecha, una tubería gris de las obras volcaba agua turbia sobre el estanque del humedal.",
+				"—Este humedal es el riñón natural entre el bosque y tu pueblo —explicó el Maestro Arquímedes señalando el estanque—. Adentro del invernadero crecen las raíces acuáticas purificadoras, pero el Guardabosques cerró la puerta con un código de 3 cifras que dejó tallado en la corteza del gran roble del Claro."
+			], "Explorar el Humedal", func() -> void:
+				objective_lbl.text = "Objetivo: Abrí el Invernadero (código en el roble del Claro con Lupa) y armá el Biofiltro"
+				_set_dialogue("Chipy", "chipy", "asombro", "¡Mirá esa cañería gris ensuciando el estanque, %s! Busquemos materiales por acá y abramos la puerta de hierro del Invernadero para armar un filtro vivo en tu Mochila." % state["player_name"])
 			)
 
 	_apply_lighting_for_scene()
@@ -1061,6 +1260,9 @@ func _build_ui() -> void:
 	_build_tree_modal()
 	_build_observatory_modal()
 	_build_eyepiece_modal()
+	_build_bark_zoom_modal()
+	_build_greenhouse_lock_modal()
+	_build_wetland_basin_modal()
 
 func _hud_icon_btn(icon_path: String, txt: String, cb: Callable) -> Button:
 	var btn := _styled_pill_button("")
@@ -1228,6 +1430,14 @@ func _build_inspect_modal() -> void:
 	vb.add_child(store_btn)
 
 func _inspect_item(item_id: String) -> void:
+	if item_id == "celda" and not (state["inventory"] as Array).has("vara_gancho"):
+		player_puppet.walk_to(Vector2(455, 815), _compute_depth_height(815.0), func() -> void:
+			_set_dialogue(
+				state["player_name"], "player", "enojo",
+				"¡Arriba en el techo de la cabaña quedó enganchada una Celda solar! Está demasiado alta para alcanzarla con la mano... si combino una rama firme con algún gancho en mi Mochila voy a poder bajarla."
+			)
+		)
+		return
 	pending_inspect_id = item_id
 	inspect_title_lbl.text = ITEMS[item_id]["name"]
 	inspect_img_rect.texture = load(ITEMS[item_id]["img"])
@@ -1285,8 +1495,20 @@ func _build_backpack_modal() -> void:
 	title.add_theme_color_override("font_color", Color(0.22, 0.15, 0.08))
 	head.add_child(title)
 	var cl := _styled_pill_button("X Cerrar")
-	cl.pressed.connect(func() -> void: backpack_modal.visible = false)
+	cl.pressed.connect(func() -> void:
+		selected_combine_id = ""
+		backpack_modal.visible = false
+	)
 	head.add_child(cl)
+
+	backpack_combine_lbl = Label.new()
+	backpack_combine_lbl.text = "Tip: Tocá 'Combinar...' en un objeto y luego elegí otro para crear herramientas nuevas."
+	backpack_combine_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	backpack_combine_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	backpack_combine_lbl.add_theme_font_override("font", font_hand_bold)
+	backpack_combine_lbl.add_theme_font_size_override("font_size", 18)
+	backpack_combine_lbl.add_theme_color_override("font_color", Color(0.32, 0.22, 0.11))
+	vb.add_child(backpack_combine_lbl)
 
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1297,7 +1519,61 @@ func _build_backpack_modal() -> void:
 	backpack_grid.add_theme_constant_override("v_separation", 16)
 	sc.add_child(backpack_grid)
 
+func _find_recipe(item_a: String, item_b: String) -> Dictionary:
+	for r in RECIPES:
+		if (r["a"] == item_a and r["b"] == item_b) or (r["a"] == item_b and r["b"] == item_a):
+			return r
+	return {}
+
+func _try_combine_items(item_a: String, item_b: String) -> void:
+	var rec := _find_recipe(item_a, item_b)
+	selected_combine_id = ""
+	if rec.is_empty():
+		audio.play_sfx("click")
+		if (item_a == "pano" or item_b == "pano"):
+			backpack_combine_lbl.text = "Para humedecer el Paño de lino seco, acercate al agua limpia del arroyo (o usá 'Mojar en el arroyo')."
+		else:
+			backpack_combine_lbl.text = "No parece servir unir \"%s\" con \"%s\"." % [ITEMS[item_a]["name"], ITEMS[item_b]["name"]]
+		_refresh_backpack_grid()
+		return
+
+	var inv: Array = state["inventory"]
+	var res_id: String = rec["result"]
+	inv.erase(item_a)
+	inv.erase(item_b)
+	if not inv.has(res_id):
+		inv.append(res_id)
+	backpack_count_lbl.text = "(%d)" % inv.size()
+	audio.play_sfx("orb")
+	_add_journal("Combinación en Mochila: Uniste %s + %s -> %s." % [ITEMS[item_a]["name"], ITEMS[item_b]["name"], ITEMS[res_id]["name"]])
+	_rebuild_scene_hotspots()
+	_refresh_backpack_grid()
+	backpack_combine_lbl.text = rec["msg"]
+	_set_dialogue(state["player_name"], "player", "alegre", rec["msg"])
+
+func _wet_linen_cloth_in_stream() -> void:
+	var inv: Array = state["inventory"]
+	if not inv.has("pano"):
+		return
+	inv.erase("pano")
+	if not inv.has("pano_humedo"):
+		inv.append("pano_humedo")
+	backpack_count_lbl.text = "(%d)" % inv.size()
+	audio.play_sfx("chime")
+	_add_journal("Preparaste un Paño de lino húmedo con el agua limpia del arroyo.")
+	_rebuild_scene_hotspots()
+	if backpack_modal.visible:
+		_refresh_backpack_grid()
+		backpack_combine_lbl.text = "¡Humedeciste el paño en el agua limpia del arroyo! Obtuviste Paño de lino húmedo."
+	_set_dialogue(state["player_name"], "player", "alegre", "¡Mojé el paño de lino en el agua cristalina del arroyo! Ahora tengo un Paño de lino húmedo para limpiar resina o piedra.")
+
 func _open_backpack_modal() -> void:
+	selected_combine_id = ""
+	backpack_combine_lbl.text = "Tip: Tocá 'Combinar...' en un objeto y luego elegí otro para crear herramientas nuevas."
+	_refresh_backpack_grid()
+	backpack_modal.visible = true
+
+func _refresh_backpack_grid() -> void:
 	for c in backpack_grid.get_children():
 		c.queue_free()
 	var inv: Array = state["inventory"]
@@ -1308,63 +1584,107 @@ func _open_backpack_modal() -> void:
 		empty_lbl.add_theme_font_size_override("font_size", 32)
 		empty_lbl.add_theme_color_override("font_color", Color(0.28, 0.20, 0.12))
 		backpack_grid.add_child(empty_lbl)
-	else:
-		for item_id in inv:
-			var card := PanelContainer.new()
-			card.custom_minimum_size = Vector2(280, 210)
-			var csb := StyleBoxFlat.new()
-			csb.bg_color = Color(0.97, 0.94, 0.87, 0.94)
-			csb.border_color = Color(0.56, 0.43, 0.28, 0.85)
-			csb.set_border_width_all(2)
-			csb.set_corner_radius_all(12)
-			csb.content_margin_left = 12
-			csb.content_margin_right = 12
-			csb.content_margin_top = 10
-			csb.content_margin_bottom = 10
-			card.add_theme_stylebox_override("panel", csb)
+		return
 
-			var cv := VBoxContainer.new()
-			cv.alignment = BoxContainer.ALIGNMENT_CENTER
-			card.add_child(cv)
+	for item_id_v in inv:
+		var item_id: String = item_id_v
+		var is_selected := (selected_combine_id == item_id)
+		var card := PanelContainer.new()
+		card.custom_minimum_size = Vector2(280, 232)
+		var csb := StyleBoxFlat.new()
+		csb.bg_color = Color(0.91, 0.96, 0.89, 0.98) if is_selected else Color(0.97, 0.94, 0.87, 0.94)
+		csb.border_color = Color(0.30, 0.50, 0.30, 1.0) if is_selected else Color(0.56, 0.43, 0.28, 0.85)
+		csb.set_border_width_all(3 if is_selected else 2)
+		csb.set_corner_radius_all(12)
+		csb.content_margin_left = 10
+		csb.content_margin_right = 10
+		csb.content_margin_top = 8
+		csb.content_margin_bottom = 8
+		card.add_theme_stylebox_override("panel", csb)
 
-			var ir := TextureRect.new()
-			ir.texture = load(ITEMS[item_id]["img"])
-			ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			ir.custom_minimum_size = Vector2(80, 68)
-			cv.add_child(ir)
+		var cv := VBoxContainer.new()
+		cv.alignment = BoxContainer.ALIGNMENT_CENTER
+		cv.add_theme_constant_override("separation", 4)
+		card.add_child(cv)
 
-			var nm := Label.new()
-			nm.text = ITEMS[item_id]["name"]
-			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			nm.add_theme_font_override("font", font_hand_bold)
-			nm.add_theme_font_size_override("font_size", 19)
-			nm.add_theme_color_override("font_color", Color(0.20, 0.14, 0.08))
-			cv.add_child(nm)
+		var ir := TextureRect.new()
+		ir.texture = load(ITEMS[item_id]["img"])
+		ir.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ir.custom_minimum_size = Vector2(76, 62)
+		cv.add_child(ir)
 
-			var ds := Label.new()
-			ds.text = ITEMS[item_id]["desc"]
-			ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			ds.add_theme_font_override("font", font_hand)
-			ds.add_theme_font_size_override("font_size", 14)
-			ds.add_theme_color_override("font_color", Color(0.36, 0.28, 0.20))
-			cv.add_child(ds)
+		var nm := Label.new()
+		nm.text = ITEMS[item_id]["name"]
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.add_theme_font_override("font", font_hand_bold)
+		nm.add_theme_font_size_override("font_size", 18)
+		nm.add_theme_color_override("font_color", Color(0.20, 0.14, 0.08))
+		cv.add_child(nm)
 
-			if item_id == "farol" and state["time_of_day"] == "night":
-				var eq_btn := _primary_green_button("Equipado (OK)" if state["lantern_equipped"] else "Encender Farol")
-				eq_btn.pressed.connect(func() -> void:
-					state["lantern_equipped"] = true
-					backpack_modal.visible = false
-					_apply_lighting_for_scene()
-					objective_lbl.text = "Objetivo: Buscá los 3 orbes con el farol (%d/3) e inspeccioná el gran árbol" % (state["orbs_collected"] as Array).size()
-					if state["scene"] == "claro":
-						_talk_to_chipy()
+		var ds := Label.new()
+		ds.text = ITEMS[item_id]["desc"]
+		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		ds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		ds.add_theme_font_override("font", font_hand)
+		ds.add_theme_font_size_override("font_size", 13)
+		ds.add_theme_color_override("font_color", Color(0.36, 0.28, 0.20))
+		cv.add_child(ds)
+
+		var btn_row := HBoxContainer.new()
+		btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		btn_row.add_theme_constant_override("separation", 6)
+		cv.add_child(btn_row)
+
+		if item_id == "farol" and state["time_of_day"] == "night":
+			var eq_btn := _primary_green_button("Equipado (OK)" if state["lantern_equipped"] else "Alumbrar")
+			eq_btn.add_theme_font_size_override("font_size", 16)
+			eq_btn.pressed.connect(func() -> void:
+				state["lantern_equipped"] = true
+				backpack_modal.visible = false
+				_apply_lighting_for_scene()
+				objective_lbl.text = "Objetivo: Buscá los 3 orbes con el farol (%d/3) e inspeccioná el gran árbol" % (state["orbs_collected"] as Array).size()
+				if state["scene"] == "claro":
+					_talk_to_chipy()
+			)
+			btn_row.add_child(eq_btn)
+
+		if item_id == "pano" and state["water_restored"] and (state["scene"] in ["claro", "compuerta", "invernadero"]):
+			var wet_btn := _primary_green_button("Mojar en arroyo")
+			wet_btn.add_theme_font_size_override("font_size", 15)
+			wet_btn.pressed.connect(_wet_linen_cloth_in_stream)
+			btn_row.add_child(wet_btn)
+
+		if selected_combine_id == "":
+			if inv.size() >= 2:
+				var cb_btn := _styled_pill_button("Combinar...")
+				cb_btn.add_theme_font_size_override("font_size", 15)
+				cb_btn.pressed.connect(func() -> void:
+					selected_combine_id = item_id
+					audio.play_sfx("click")
+					backpack_combine_lbl.text = "Combinar \"%s\" con... (elegí otro objeto de la mochila)" % ITEMS[item_id]["name"]
+					_refresh_backpack_grid()
 				)
-				cv.add_child(eq_btn)
+				btn_row.add_child(cb_btn)
+		elif is_selected:
+			var cancel_btn := _styled_pill_button("Cancelar")
+			cancel_btn.add_theme_font_size_override("font_size", 15)
+			cancel_btn.pressed.connect(func() -> void:
+				selected_combine_id = ""
+				audio.play_sfx("click")
+				backpack_combine_lbl.text = "Combinación cancelada."
+				_refresh_backpack_grid()
+			)
+			btn_row.add_child(cancel_btn)
+		else:
+			var join_btn := _primary_green_button("Unir con este")
+			join_btn.add_theme_font_size_override("font_size", 15)
+			join_btn.pressed.connect(func() -> void:
+				_try_combine_items(selected_combine_id, item_id)
+			)
+			btn_row.add_child(join_btn)
 
-			backpack_grid.add_child(card)
-	backpack_modal.visible = true
+		backpack_grid.add_child(card)
 
 func _build_journal_modal() -> void:
 	journal_modal = _make_modal_backdrop()
@@ -1461,12 +1781,13 @@ func _build_circuit_modal() -> void:
 	vb.add_child(row)
 
 	_add_circuit_step(row, "lever", "1. Palanca", "Atascada con hojas", "Usar Rama", func() -> void:
-		if not (state["inventory"] as Array).has("rama"):
-			circuit_feedback_lbl.text = "Necesitás una rama resistente de tu mochila para destrabar la palanca."
+		var inv_c: Array = state["inventory"]
+		if not inv_c.has("rama") and not inv_c.has("vara_gancho"):
+			circuit_feedback_lbl.text = "Necesitás una rama resistente (o tu vara con gancho) para destrabar la palanca."
 			return
 		state["circuit"]["lever"] = true
 		audio.play_sfx("click")
-		circuit_feedback_lbl.text = "Despejaste la palanca con la rama."
+		circuit_feedback_lbl.text = "Despejaste la palanca con firmeza."
 		_refresh_circuit_ui()
 	)
 	_add_circuit_step(row, "solar", "2. Celda Solar", "Sin fuente", "Colocar Celda", func() -> void:
@@ -1884,8 +2205,19 @@ func _try_enter_observatorio() -> void:
 
 func _inspect_observatory_stone_table() -> void:
 	var inv: Array = state["inventory"]
+	if not state["obs_puzzle"]["stone_cleaned"]:
+		if inv.has("pano_humedo"):
+			state["obs_puzzle"]["stone_cleaned"] = true
+			audio.play_sfx("paper")
+			_add_journal("Observatorio: Limpiaste la resina antigua de la mesa de piedra usando el Paño de lino húmedo.")
+		elif inv.has("pano"):
+			_set_dialogue(state["player_name"], "player", "enojo", "La tabla de piedra está cubierta de resina seca y polvo de años. Tengo el Paño de lino en mi mochila, pero necesito mojarlo primero en el agua limpia del arroyo en el Claro.")
+			return
+		else:
+			_set_dialogue(state["player_name"], "player", "enojo", "La piedra tallada está cubierta de resina vieja y polvo. Necesito el Paño de lino de la cabaña humedecido en el agua limpia del arroyo para limpiarla.")
+			return
 	if not inv.has("lupa"):
-		_set_dialogue(state["player_name"], "player", "enojo", "Hay inscripciones diminutas grabadas sobre la piedra y el pergamino, pero son tan pequeñas que no logro leerlas a simple vista. Necesito la Lupa de latón de la cabaña.")
+		_set_dialogue(state["player_name"], "player", "enojo", "La piedra ya quedó limpia con el paño húmedo, pero las inscripciones son tan diminutas que necesito la Lupa de latón de la cabaña para leerlas.")
 		return
 	state["obs_puzzle"]["stone_read"] = true
 	audio.play_sfx("chime")
@@ -2191,9 +2523,394 @@ func _build_eyepiece_modal() -> void:
 	eyepiece_desc_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90))
 	cv.add_child(eyepiece_desc_lbl)
 
+	var go_ch3_btn := _primary_green_button("Descender al Invernadero del Humedal (Cap. 3) >>")
+	go_ch3_btn.pressed.connect(func() -> void:
+		eyepiece_modal.visible = false
+		_switch_scene("invernadero")
+	)
+	vb.add_child(go_ch3_btn)
+
 func _open_eyepiece_modal() -> void:
 	audio.play_sfx("click")
 	eyepiece_modal.visible = true
+
+# ---------------- LUPA BARK CARVING & CHAPTER 3 WETLAND GREENHOUSE ----------------
+
+func _add_bark_carving_hotspot(pos: Vector2, walk_dest: Vector2) -> void:
+	var holder := Node2D.new()
+	holder.position = pos
+	# Sutil marca de corteza raspada integrada al tronco (sin carteles ni brillo)
+	var scratch := Line2D.new()
+	scratch.points = PackedVector2Array([Vector2(-8, -5), Vector2(6, -3), Vector2(-6, 4), Vector2(8, 5)])
+	scratch.width = 1.6
+	scratch.default_color = Color(0.18, 0.13, 0.08, 0.45)
+	holder.add_child(scratch)
+
+	var btn := Button.new()
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.modulate = Color(1, 1, 1, 0)
+	btn.size = Vector2(78, 78)
+	btn.position = Vector2(-39, -39)
+	btn.pressed.connect(func() -> void:
+		_move_player_smart(walk_dest, func() -> void:
+			player_puppet.set_facing_left(false)
+			_inspect_carved_bark()
+		)
+	)
+	holder.add_child(btn)
+	hotspots_root.add_child(holder)
+
+func _inspect_carved_bark() -> void:
+	var inv: Array = state["inventory"]
+	if not inv.has("lupa"):
+		_set_dialogue(
+			state["player_name"], "player", "enojo",
+			"Se notan unos raspones minúsculos tallados en la corteza de este roble antiguo, pero a simple vista son demasiado chiquitos para distinguir qué dicen. Necesito mirarlos con una Lupa."
+		)
+		return
+	state["bark_inspected"] = true
+	audio.play_sfx("chime")
+	_add_journal("Corteza del Gran Roble (vista con Lupa): Descubriste tres cifras talladas junto a una hoja de helecho del humedal.")
+	bark_zoom_modal.visible = true
+
+func _build_bark_zoom_modal() -> void:
+	bark_zoom_modal = _make_modal_backdrop()
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(820, 620)
+	paper.position = Vector2((VIEW_W - 820) * 0.5, (VIEW_H - 620) * 0.5)
+	bark_zoom_modal.add_child(paper)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(105, 66)
+	vb.size = Vector2(610, 488)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 12)
+	paper.add_child(vb)
+
+	var title := Label.new()
+	title.text = "Aumento con Lupa de Latón · Corteza del Roble"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 42)
+	title.add_theme_color_override("font_color", Color(0.20, 0.13, 0.06))
+	vb.add_child(title)
+
+	var zoom_img := TextureRect.new()
+	zoom_img.texture = load("res://assets/objetos/corteza_427.png")
+	zoom_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	zoom_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	zoom_img.custom_minimum_size = Vector2(280, 260)
+	vb.add_child(zoom_img)
+
+	var desc := Label.new()
+	desc.text = "Al acercar la lente a la corteza del roble antiguo, se distinguen tres cifras talladas a cuchillo por el Guardabosques junto a una pequeña hoja de helecho."
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_override("font", font_hand_bold)
+	desc.add_theme_font_size_override("font_size", 19)
+	desc.add_theme_color_override("font_color", Color(0.26, 0.18, 0.10))
+	vb.add_child(desc)
+
+	var close_b := _primary_green_button("Guardar pista en mi memoria")
+	close_b.pressed.connect(func() -> void: bark_zoom_modal.visible = false)
+	vb.add_child(close_b)
+
+func _build_wetland_murky_visual() -> void:
+	wetland_murky_visual = Node2D.new()
+	wetland_murky_visual.visible = false
+	var murky := Polygon2D.new()
+	murky.polygon = PackedVector2Array([
+		Vector2(1545, 735),
+		Vector2(1795, 650),
+		Vector2(1835, 815),
+		Vector2(1535, 835)
+	])
+	murky.color = Color(0.36, 0.31, 0.22, 0.56)
+	wetland_murky_visual.add_child(murky)
+	world_root.add_child(wetland_murky_visual)
+
+func _interact_greenhouse_door() -> void:
+	if state["greenhouse_puzzle"]["door_unlocked"]:
+		var inv: Array = state["inventory"]
+		if not inv.has("raices") and not inv.has("frasco_raices") and not inv.has("mezcla_filtrante") and not inv.has("biofiltro") and not state["greenhouse_puzzle"]["filter_placed"]:
+			_inspect_item("raices")
+		else:
+			_set_dialogue(state["player_name"], "player", "alegre", "La puerta del Invernadero ya está abierta y rescaté las raíces acuáticas purificadoras.")
+		return
+	_refresh_greenhouse_lock_ui()
+	greenhouse_lock_modal.visible = true
+
+func _build_greenhouse_lock_modal() -> void:
+	greenhouse_lock_modal = _make_modal_backdrop()
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(940, 620)
+	paper.position = Vector2((VIEW_W - 940) * 0.5, (VIEW_H - 620) * 0.5)
+	greenhouse_lock_modal.add_child(paper)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(115, 72)
+	vb.size = Vector2(710, 476)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	paper.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Cerradura de Bronce del Invernadero"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.20, 0.13, 0.06))
+	head.add_child(title)
+	var cl := _styled_pill_button("X")
+	cl.pressed.connect(func() -> void: greenhouse_lock_modal.visible = false)
+	head.add_child(cl)
+
+	var desc := Label.new()
+	desc.text = "El candado mecánico tiene grabada una pequeña hoja de helecho y tres ruedas numéricas (0 al 9).\nIngresá el código de 3 cifras que el Guardabosques talló en la corteza del gran roble del Claro:"
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_override("font", font_hand)
+	desc.add_theme_font_size_override("font_size", 19)
+	desc.add_theme_color_override("font_color", Color(0.26, 0.18, 0.10))
+	vb.add_child(desc)
+
+	var wheels_row := HBoxContainer.new()
+	wheels_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	wheels_row.add_theme_constant_override("separation", 34)
+	vb.add_child(wheels_row)
+
+	greenhouse_digit_lbls.clear()
+	for i in range(3):
+		var col := VBoxContainer.new()
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_theme_constant_override("separation", 6)
+		var d_idx := i
+
+		var up_b := _styled_pill_button("+")
+		up_b.custom_minimum_size = Vector2(96, 40)
+		up_b.pressed.connect(func() -> void:
+			var digs: Array = state["greenhouse_puzzle"]["code_digits"]
+			digs[d_idx] = (int(digs[d_idx]) + 1) % 10
+			audio.play_sfx("click")
+			_refresh_greenhouse_lock_ui()
+		)
+		col.add_child(up_b)
+
+		var d_card := PanelContainer.new()
+		d_card.custom_minimum_size = Vector2(96, 76)
+		var dsb := StyleBoxFlat.new()
+		dsb.bg_color = Color(0.22, 0.17, 0.10, 0.95)
+		dsb.border_color = Color(0.76, 0.60, 0.32, 1.0)
+		dsb.set_border_width_all(3)
+		dsb.set_corner_radius_all(12)
+		d_card.add_theme_stylebox_override("panel", dsb)
+
+		var dl := Label.new()
+		dl.text = str(state["greenhouse_puzzle"]["code_digits"][i])
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dl.add_theme_font_override("font", font_calligraphic)
+		dl.add_theme_font_size_override("font_size", 50)
+		dl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.66))
+		d_card.add_child(dl)
+		greenhouse_digit_lbls.append(dl)
+		col.add_child(d_card)
+
+		var dn_b := _styled_pill_button("-")
+		dn_b.custom_minimum_size = Vector2(96, 40)
+		dn_b.pressed.connect(func() -> void:
+			var digs: Array = state["greenhouse_puzzle"]["code_digits"]
+			digs[d_idx] = (int(digs[d_idx]) + 9) % 10
+			audio.play_sfx("click")
+			_refresh_greenhouse_lock_ui()
+		)
+		col.add_child(dn_b)
+		wheels_row.add_child(col)
+
+	var try_b := _primary_green_button("Probar Combinación >>")
+	try_b.pressed.connect(_try_unlock_greenhouse)
+	vb.add_child(try_b)
+
+	greenhouse_lock_feedback_lbl = Label.new()
+	greenhouse_lock_feedback_lbl.text = "Pista: Revisá con tu Lupa de latón la corteza derecha del gran roble en El Claro."
+	greenhouse_lock_feedback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	greenhouse_lock_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	greenhouse_lock_feedback_lbl.add_theme_font_override("font", font_hand_bold)
+	greenhouse_lock_feedback_lbl.add_theme_font_size_override("font_size", 18)
+	greenhouse_lock_feedback_lbl.add_theme_color_override("font_color", Color(0.32, 0.22, 0.12))
+	vb.add_child(greenhouse_lock_feedback_lbl)
+
+func _refresh_greenhouse_lock_ui() -> void:
+	var digs: Array = state["greenhouse_puzzle"]["code_digits"]
+	for i in range(3):
+		greenhouse_digit_lbls[i].text = str(digs[i])
+
+func _try_unlock_greenhouse() -> void:
+	var digs: Array = state["greenhouse_puzzle"]["code_digits"]
+	if int(digs[0]) == 4 and int(digs[1]) == 2 and int(digs[2]) == 7:
+		state["greenhouse_puzzle"]["door_unlocked"] = true
+		audio.play_sfx("chime")
+		greenhouse_lock_modal.visible = false
+		_add_journal("Invernadero del Humedal: Abriste la cerradura mecánica con el código 4-2-7 tallado en el roble.")
+		_inspect_item("raices")
+		objective_lbl.text = "Objetivo: Combiná Frasco + Carbón y grava + Raíces en tu Mochila para crear el Biofiltro"
+	else:
+		audio.play_sfx("click")
+		greenhouse_lock_feedback_lbl.text = "El cerrojo no cede con %d-%d-%d. Buscá los números tallados en la corteza derecha del gran roble en El Claro usando tu Lupa." % [digs[0], digs[1], digs[2]]
+
+func _build_wetland_basin_modal() -> void:
+	wetland_basin_modal = _make_modal_backdrop()
+	var satchel := TextureRect.new()
+	satchel.texture = tex_backpack_panel
+	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	satchel.size = Vector2(1040, 600)
+	satchel.position = Vector2((VIEW_W - 1040) * 0.5, (VIEW_H - 600) * 0.5)
+	wetland_basin_modal.add_child(satchel)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(78, 60)
+	vb.size = Vector2(884, 480)
+	vb.add_theme_constant_override("separation", 18)
+	satchel.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Estanque Purificador del Humedal"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.20, 0.14, 0.08))
+	head.add_child(title)
+	var cl := _styled_pill_button("X")
+	cl.pressed.connect(func() -> void: wetland_basin_modal.visible = false)
+	head.add_child(cl)
+
+	var desc := Label.new()
+	desc.text = "La tubería gris de la ruta vuelca sedimentos turbios al estanque. Instalá un Biofiltro Vivo para que las tres capas naturales depuren el agua antes de unir el bosque con Valle Alto."
+	desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_override("font", font_hand)
+	desc.add_theme_font_size_override("font_size", 19)
+	desc.add_theme_color_override("font_color", Color(0.28, 0.20, 0.12))
+	vb.add_child(desc)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 24)
+	vb.add_child(row)
+
+	_add_wetland_card(row, "filter", "1. Soporte de Bronce", "Sin filtro instalado", "Colocar Biofiltro Vivo", _place_wetland_biofilter)
+	_add_wetland_card(row, "valve", "2. Válvula Reguladora", "Cerrada", "Abrir Caudal Limpio >>", _activate_wetland_purification)
+
+	wetland_feedback_lbl = Label.new()
+	wetland_feedback_lbl.text = "Armá primero el Biofiltro Vivo en tu Mochila combinando Frasco + Carbón y grava + Raíces acuáticas."
+	wetland_feedback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wetland_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	wetland_feedback_lbl.add_theme_font_override("font", font_hand_bold)
+	wetland_feedback_lbl.add_theme_font_size_override("font_size", 18)
+	wetland_feedback_lbl.add_theme_color_override("font_color", Color(0.24, 0.17, 0.10))
+	vb.add_child(wetland_feedback_lbl)
+
+func _add_wetland_card(parent_row: HBoxContainer, key: String, title_t: String, status_t: String, btn_t: String, cb: Callable) -> void:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(360, 175)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.95, 0.89, 0.95)
+	sb.border_color = Color(0.58, 0.46, 0.32, 0.9)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 12
+	card.add_theme_stylebox_override("panel", sb)
+
+	var cv := VBoxContainer.new()
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_theme_constant_override("separation", 8)
+	card.add_child(cv)
+
+	var tl := Label.new()
+	tl.text = title_t
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tl.add_theme_font_override("font", font_hand_bold)
+	tl.add_theme_font_size_override("font_size", 20)
+	tl.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
+	cv.add_child(tl)
+
+	var sl := Label.new()
+	sl.text = status_t
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sl.add_theme_font_override("font", font_hand)
+	sl.add_theme_font_size_override("font_size", 17)
+	sl.add_theme_color_override("font_color", Color(0.38, 0.30, 0.22))
+	cv.add_child(sl)
+	wetland_status_lbls[key] = sl
+
+	var b := _primary_green_button(btn_t)
+	b.pressed.connect(cb)
+	cv.add_child(b)
+	parent_row.add_child(card)
+
+func _open_wetland_basin_modal() -> void:
+	if state["greenhouse_puzzle"]["solved"]:
+		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "El Biofiltro Vivo funciona a la perfección: la grava, el carbón y las raíces devuelven agua cristalina hacia Valle Alto.")
+		return
+	_refresh_wetland_ui()
+	wetland_basin_modal.visible = true
+
+func _refresh_wetland_ui() -> void:
+	var gp: Dictionary = state["greenhouse_puzzle"]
+	(wetland_status_lbls["filter"] as Label).text = "Biofiltro instalado (OK)" if gp["filter_placed"] else "Sin filtro instalado"
+	(wetland_status_lbls["valve"] as Label).text = "Purificando caudal (OK)" if gp["valve_opened"] else "Cerrada"
+
+func _place_wetland_biofilter() -> void:
+	var gp: Dictionary = state["greenhouse_puzzle"]
+	if gp["filter_placed"]:
+		return
+	var inv: Array = state["inventory"]
+	if not inv.has("biofiltro"):
+		wetland_feedback_lbl.text = "Necesitás el Biofiltro Vivo del Humedal (combiná en tu Mochila: Frasco cilíndrico + Carbón y grava + Raíces acuáticas)."
+		return
+	inv.erase("biofiltro")
+	backpack_count_lbl.text = "(%d)" % inv.size()
+	gp["filter_placed"] = true
+	audio.play_sfx("chime")
+	wetland_feedback_lbl.text = "¡Encastraste el Biofiltro Vivo en el soporte de bronce! Ahora abrí la Válvula Reguladora."
+	_refresh_wetland_ui()
+
+func _activate_wetland_purification() -> void:
+	var gp: Dictionary = state["greenhouse_puzzle"]
+	if not gp["filter_placed"]:
+		wetland_feedback_lbl.text = "Primero instalá el Biofiltro Vivo en el soporte de bronce."
+		return
+	gp["valve_opened"] = true
+	gp["solved"] = true
+	if wetland_murky_visual != null:
+		wetland_murky_visual.visible = false
+	wetland_basin_modal.visible = false
+	audio.play_sfx("water_open")
+	ambient_vfx.trigger_water_splash(Vector2(1610, 760))
+	_add_journal("Capítulo 3 Completado: Purificaste el estanque fronterizo con un Biofiltro Vivo (grava, carbón vegetal y raíces acuáticas), protegiendo tanto al bosque como a Valle Alto.")
+	_open_scroll("Epílogo · Capítulo 3 Completado", "El Puente Vivo del Humedal", [
+		"Al girar la válvula de bronce, el caudal gris pasó lentamente a través de las tres capas del cilindro: la grava retuvo el barro grueso, el carbón vegetal atrapó las impurezas oscuras y las raíces vivas oxigenaron el agua hasta devolverla transparente al estanque.\n\nEntre los juncos recién limpios volvieron a elevarse destellos dorados mientras las primeras luces del alba pintaban los techos lejanos de Valle Alto.",
+		"—Mirá hacia tu pueblo y luego hacia el bosque, %s —dijo el Maestro Arquímedes apoyando el ala sobre su viejo libro—. Muchos creen que donde empieza la humanidad termina la naturaleza. Hoy demostraste que, cuando observamos con paciencia y entendemos sus ciclos, podemos ser quienes la cuidan.\n\n¡Felicitaciones! Completaste los Capítulos 1, 2 y 3 de El Claro del Umbral." % state["player_name"]
+	], "Celebrar en el Humedal", func() -> void:
+		objective_lbl.text = "Capítulos 1, 2 y 3 completados — El Claro, el Cielo y el Humedal están en armonía"
+		_set_dialogue("Chipy", "chipy", "alegre", "¡Agua cristalina desde la compuerta hasta el humedal de tu pueblo, %s! ¡Ya quiero ver qué animales vuelven cuando salga del todo el sol!" % state["player_name"])
+	)
 
 func _refresh_obs_ui() -> void:
 	var op: Dictionary = state["obs_puzzle"]
@@ -2329,11 +3046,26 @@ func _process(delta: float) -> void:
 		_finish_typing_now()
 
 func _talk_to_chipy() -> void:
+	if state["scene"] == "invernadero":
+		if state["greenhouse_puzzle"]["solved"]:
+			_set_dialogue("Chipy", "chipy", "alegre", "¡Mirá qué transparente quedó el estanque, %s! Hasta los juncos parecen más verdes ahora que armamos el Biofiltro Vivo." % state["player_name"])
+		elif not state["greenhouse_puzzle"]["door_unlocked"]:
+			_set_dialogue("Chipy", "chipy", "enojo", "¡Esa puerta de hierro tiene un candado con 3 numeritos! Yo vi unas marquitas chiquitas raspadas en la corteza derecha del gran árbol en El Claro... ¿probaste mirarlas con tu Lupa?")
+		else:
+			_set_dialogue("Chipy", "chipy", "asombro", "¡Ya tenemos las raíces del invernadero! Buscá también el frasco de vidrio y el carbón con grava por acá afuera, y combinálos en tu Mochila.")
+		return
+	elif state["scene"] == "observatorio":
+		if state["obs_puzzle"]["solved"]:
+			_set_dialogue("Chipy", "chipy", "alegre", "¡El Faro Estelar brilla hermoso! Tocá el Telescopio para mirar por el ocular y bajar hacia el Viejo Invernadero del Humedal.")
+		else:
+			_set_dialogue("Chipy", "chipy", "asombro", "¡Qué alto estamos! Acordate de limpiar la resina de la mesa de piedra con el Paño húmedo y después mirarla con tu Lupa.")
+		return
+
 	if state["time_of_day"] == "night" or state["phase"] == "complete":
 		var eq: bool = state["lantern_equipped"]
 		_set_dialogue(
 			"Chipy", "chipy", "asombro" if eq else "enojo",
-			("¡Guau, %s! Con esa luz tibia ya no asustan las sombras. ¡Mirá cómo brillan los orbes y las espirales del gran árbol!" % state["player_name"]) if eq else "Mmm... cayó la noche. No tengo miedo, ¿eh?, pero esas sombras parecen gigantes... ¿No tenés un farol en tu mochila?"
+			("¡Guau, %s! Con esa luz tibia ya no asustan las sombras. ¡Mirá cómo brillan los orbes y las espirales del gran árbol!" % state["player_name"]) if eq else "Mmm... cayó la noche. Si tu farol está apagado, combinálo en tu Mochila con la vela y los fósforos de la cabaña para encenderlo."
 		)
 		return
 
@@ -2378,11 +3110,26 @@ func _reply_arquimedes_philo() -> void:
 	_set_dialogue("Maestro Arquímedes", "buho", "enojo", "Dime, %s: ¿crees que un bosque deja de importar solo porque la ciudad deja de mirarlo? A veces creemos que lo lejano es ajeno, hasta que comprendemos que toda vida está entrelazada." % state["player_name"])
 
 func _talk_to_arquimedes() -> void:
+	if state["scene"] == "invernadero":
+		if state["greenhouse_puzzle"]["solved"]:
+			_set_dialogue("Maestro Arquímedes", "buho", "alegre", "La naturaleza lleva millones de años perfeccionando cómo limpiar el agua con grava, carbón y raíces vivas. Hoy tendiste un puente sano entre el bosque y Valle Alto.")
+		elif not state["greenhouse_puzzle"]["door_unlocked"]:
+			_set_dialogue("Maestro Arquímedes", "buho", "asombro", "El Guardabosques talló el código de 3 cifras del Invernadero en la corteza derecha del gran roble del Claro. Acercá tu Lupa de latón a esa marca para leerlo.")
+		else:
+			_set_dialogue("Maestro Arquímedes", "buho", "alegre", "Un humedal purifica en capas: la grava frena sedimentos, el carbón absorbe impurezas y las raíces oxigenan. Combiná los tres elementos dentro del frasco en tu Mochila.")
+		return
+	elif state["scene"] == "observatorio":
+		if state["obs_puzzle"]["solved"]:
+			_set_dialogue("Maestro Arquímedes", "buho", "alegre", "La luz ámbar guía sin encandilar. Asomate por el ocular del Telescopio para descender hacia el Invernadero del Humedal.")
+		else:
+			_set_dialogue("Maestro Arquímedes", "buho", "asombro", "Limpiá primero la mesa de piedra con el Paño húmedo, leé la tabla con tu Lupa y alineá los tres anillos de bronce del telescopio.")
+		return
+
 	if state["time_of_day"] == "night" or state["phase"] == "complete":
 		var eq: bool = state["lantern_equipped"]
 		_set_dialogue(
 			"Maestro Arquímedes", "buho", "asombro" if eq else "alegre",
-			("Bien hecho, %s. Reuní los 3 Orbes de Memoria con tu farol y luego inspeccioná las espirales luminosas en el tronco del gran árbol." % state["player_name"]) if eq else "La noche no viene a ocultar nada; viene a revelar lo que el sol encandila. Encendé el Farol cálido desde tu Mochila."
+			("Bien hecho, %s. Reuní los 3 Orbes de Memoria con tu farol, inspeccioná el gran árbol y recordá observar también las marcas de su corteza con la Lupa." % state["player_name"]) if eq else "La noche revela lo que el sol encandila. Combiná en tu Mochila el Farol apagado con la Vela y los fósforos de la cabaña, y luego encendelo."
 		)
 	elif state["water_restored"]:
 		_arquimedes_propose_dusk()
@@ -2424,7 +3171,7 @@ func _build_start_screen() -> void:
 	paper.add_child(vb)
 
 	var ey := Label.new()
-	ey.text = "AVENTURA ILUSTRADA · CAPÍTULOS 1 Y 2"
+	ey.text = "AVENTURA ILUSTRADA · CAPÍTULOS 1 AL 3"
 	ey.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ey.add_theme_font_override("font", font_hand_bold)
 	ey.add_theme_font_size_override("font_size", 18)
