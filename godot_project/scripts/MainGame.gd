@@ -612,11 +612,13 @@ func _rebuild_scene_hotspots() -> void:
 	var is_night: bool = (state["time_of_day"] == "night")
 
 	if sc == "claro":
+		var inv_claro: Array = state["inventory"]
 		if not is_night:
-			_add_hidden_object("rama", Vector2(1650, 886), 98.0, -8.0, false)
+			if not inv_claro.has("rama") and not inv_claro.has("vara_gancho"):
+				_add_hidden_object("rama", Vector2(1650, 886), 98.0, -8.0, false)
 			_add_hidden_object("cable", Vector2(1148, 574), 44.0, 15.0, true)
-			if not (state["inventory"] as Array).has("farol"):
-				_add_hidden_object("farol_apagado", Vector2(326, 658), 58.0, 0.0, false)
+			if not inv_claro.has("farol") and not inv_claro.has("farol_apagado"):
+				_add_hidden_object("farol_apagado", Vector2(348, 672), 58.0, 0.0, false)
 			_add_hidden_object("semilla", Vector2(1348, 613), 36.0, -12.0, false)
 			# Marca diminuta tallada en la corteza del gran roble derecho
 			_add_bark_carving_hotspot(Vector2(1690, 560), Vector2(1545, 882))
@@ -632,8 +634,8 @@ func _rebuild_scene_hotspots() -> void:
 				)
 			)
 		else:
-			if not (state["inventory"] as Array).has("farol") and not (state["inventory"] as Array).has("farol_apagado"):
-				_add_hidden_object("farol_apagado", Vector2(326, 658), 58.0, 0.0, false)
+			if not inv_claro.has("farol") and not inv_claro.has("farol_apagado"):
+				_add_hidden_object("farol_apagado", Vector2(348, 672), 58.0, 0.0, false)
 			if not (state["inventory"] as Array).has("semilla"):
 				_add_hidden_object("semilla", Vector2(710, 756), 36.0, 0.0, true)
 			_add_night_orb("o1", Vector2(250, 810), "Este orbe guarda el recuerdo del musgo húmedo despertando junto a las raíces.")
@@ -661,7 +663,8 @@ func _rebuild_scene_hotspots() -> void:
 					)
 				)
 	elif sc == "compuerta":
-		_add_hidden_object("celda", Vector2(438, 534), 54.0, -14.0, true)
+		# Celda solar arriba sobre las tejuelas inclinadas del techo de la cabaña
+		_add_hidden_object("celda", Vector2(515, 312), 60.0, -14.0, true)
 		_add_hidden_object("llave", Vector2(220, 664), 38.0, 38.0, true)
 		if not (state["inventory"] as Array).has("vara_gancho"):
 			_add_hidden_object("gancho", Vector2(775, 804), 56.0, 12.0, true)
@@ -1430,14 +1433,23 @@ func _build_inspect_modal() -> void:
 	vb.add_child(store_btn)
 
 func _inspect_item(item_id: String) -> void:
-	if item_id == "celda" and not (state["inventory"] as Array).has("vara_gancho"):
-		player_puppet.walk_to(Vector2(455, 815), _compute_depth_height(815.0), func() -> void:
-			_set_dialogue(
-				state["player_name"], "player", "enojo",
-				"¡Arriba en el techo de la cabaña quedó enganchada una Celda solar! Está demasiado alta para alcanzarla con la mano... si combino una rama firme con algún gancho en mi Mochila voy a poder bajarla."
+	if item_id == "celda":
+		if not (state["inventory"] as Array).has("vara_gancho"):
+			player_puppet.walk_to(Vector2(525, 775), _compute_depth_height(775.0), func() -> void:
+				_set_dialogue(
+					state["player_name"], "player", "enojo",
+					"¡Allá arriba, sobre las tejuelas del techo de la cabaña, quedó una Celda solar! Está muy alta para alcanzarla con la mano... si combino una rama larga con algún gancho en mi Mochila voy a poder bajarla."
+				)
 			)
+			return
+		# Camina hasta debajo del alero y la baja con la Vara con gancho
+		player_puppet.walk_to(Vector2(525, 775), _compute_depth_height(775.0), func() -> void:
+			_open_inspect_modal_now("celda")
 		)
 		return
+	_open_inspect_modal_now(item_id)
+
+func _open_inspect_modal_now(item_id: String) -> void:
 	pending_inspect_id = item_id
 	inspect_title_lbl.text = ITEMS[item_id]["name"]
 	inspect_img_rect.texture = load(ITEMS[item_id]["img"])
