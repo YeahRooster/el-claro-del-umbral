@@ -64,6 +64,12 @@ func play_sfx(kind: String) -> void:
 		_add_noise_burst(1.1, 0.22)
 		_add_tone(392.0, 523.25, 0.5, 0.09, 0.0, 0.15)
 		_add_tone(659.25, 783.99, 0.6, 0.09, 0.0, 0.30)
+	elif kind == "jump":
+		_add_noise_burst(0.10, 0.09)
+		_add_tone(210.0, 390.0, 0.14, 0.08, 0.0)
+	elif kind == "land":
+		_add_noise_burst(0.09, 0.11)
+		_add_tone(155.0, 92.0, 0.08, 0.10, 0.0)
 
 func _add_tone(f_start: float, f_end: float, dur: float, amp: float, pan: float, delay: float = 0.0) -> void:
 	voices.append({

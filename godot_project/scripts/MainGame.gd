@@ -2,6 +2,9 @@ extends Node2D
 
 const VIEW_W := 1920.0
 const VIEW_H := 1080.0
+const NIGHT_STREAM_SPLIT_X := 940.0
+const NIGHT_JUMP_LEFT := Vector2(790.0, 815.0)
+const NIGHT_JUMP_RIGHT := Vector2(1090.0, 782.0)
 
 var font_calligraphic: FontFile
 var font_hand: FontFile
@@ -194,6 +197,11 @@ var obs_status_lbls: Dictionary = {}
 var obs_ring_btns: Array[Button] = []
 var obs_feedback_lbl: Label
 
+var eyepiece_modal: Control
+var eyepiece_title_lbl: Label
+var eyepiece_desc_lbl: Label
+var obs_beacon_visual: Node2D
+
 # Scene hotspot nodes dictionary
 var item_nodes: Dictionary = {}
 var night_orb_nodes: Dictionary = {}
@@ -244,6 +252,13 @@ func _build_world() -> void:
 	player_puppet.setup("boy", "Viajero", false)
 	player_puppet.position = Vector2(420, 910)
 	player_puppet.set_target_height_px(420.0)
+	player_puppet.jump_started.connect(func(_p: Vector2) -> void:
+		audio.play_sfx("jump")
+	)
+	player_puppet.jump_landed.connect(func(p: Vector2) -> void:
+		audio.play_sfx("land")
+		_spawn_walk_ripple(p)
+	)
 	chars_root.add_child(player_puppet)
 
 	chipy_puppet = CharacterPuppet.new()
@@ -264,6 +279,8 @@ func _build_world() -> void:
 	night_orbs_visual = Node2D.new()
 	night_orbs_visual.visible = false
 	world_root.add_child(night_orbs_visual)
+
+	_build_obs_beacon_visual()
 
 	ambient_vfx = AmbientVFX.new()
 	world_root.add_child(ambient_vfx)
@@ -326,7 +343,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var clamped := _clamp_walk_point(mp)
 		_spawn_walk_ripple(clamped)
-		player_puppet.walk_to(clamped, _compute_depth_height(clamped.y))
+		_move_player_smart(clamped)
 
 func _any_modal_open() -> bool:
 	return (
@@ -338,14 +355,23 @@ func _any_modal_open() -> bool:
 		circuit_modal.visible or
 		cabin_door_modal.visible or
 		tree_modal.visible or
-		(obs_modal != null and obs_modal.visible)
+		(obs_modal != null and obs_modal.visible) or
+		(eyepiece_modal != null and eyepiece_modal.visible)
 	)
 
 func _clamp_walk_point(mp: Vector2) -> Vector2:
 	var sc: String = state["scene"]
+	var is_night: bool = (state["time_of_day"] == "night")
 	var pt: Vector2
 	if sc == "observatorio":
-		pt = Vector2(clampf(mp.x, 340.0, 1220.0), clampf(mp.y, 800.0, 950.0))
+		# Evitar escalera izquierda (x < 435), baranda trasera (y < 812),
+		# pedestal cuadrado del telescopio (x > 1015, y < 898..934) y mesa de piedra (x > 1215)
+		var x := clampf(mp.x, 435.0, 1215.0)
+		var min_y := 812.0
+		if x > 1015.0:
+			var tp := clampf((x - 1015.0) / 200.0, 0.0, 1.0)
+			min_y = lerpf(898.0, 934.0, tp)
+		pt = Vector2(x, clampf(mp.y, min_y, 956.0))
 	elif sc == "cabana":
 		pt = Vector2(clampf(mp.x, 380.0, 1050.0), clampf(mp.y, 810.0, 955.0))
 	elif sc == "compuerta":
@@ -354,6 +380,8 @@ func _clamp_walk_point(mp: Vector2) -> Vector2:
 		var min_y := lerpf(795.0, 650.0, t)
 		var max_y := lerpf(915.0, 760.0, t)
 		pt = Vector2(x, clampf(mp.y, min_y, max_y))
+	elif sc == "claro" and is_night:
+		pt = _clamp_night_claro_point(mp)
 	else:
 		var x := clampf(mp.x, 305.0, 1575.0)
 		var min_y := 835.0
@@ -364,6 +392,57 @@ func _clamp_walk_point(mp: Vector2) -> Vector2:
 			max_y = lerpf(845.0, 920.0, t)
 		pt = Vector2(x, clampf(mp.y, min_y, max_y))
 	return _avoid_companion_overlap(pt)
+
+func _clamp_night_claro_point(mp: Vector2) -> Vector2:
+	# En El Claro de Noche el arroyo cruza por el centro (x ~ 800..1080):
+	# dividimos en Orilla Izquierda (pasto seco) y Orilla Derecha (pasto seco junto al gran árbol).
+	var target_right_bank: bool
+	if mp.x <= 795.0:
+		target_right_bank = false
+	elif mp.x >= 1085.0:
+		target_right_bank = true
+	else:
+		# Si hace clic sobre el agua del arroyo, salta hacia la orilla opuesta!
+		target_right_bank = (player_puppet.position.x < NIGHT_STREAM_SPLIT_X)
+
+	if not target_right_bank:
+		var lx := clampf(mp.x, 295.0, 792.0)
+		if mp.x > 795.0:
+			lx = 772.0
+		var min_ly := 778.0
+		var max_ly := 852.0
+		if lx < 480.0:
+			var tl := (lx - 295.0) / 185.0
+			max_ly = lerpf(824.0, 852.0, tl)
+		elif lx > 680.0:
+			var tr := (lx - 680.0) / 112.0
+			min_ly = lerpf(782.0, 798.0, tr)
+			max_ly = lerpf(852.0, 830.0, tr)
+		return Vector2(lx, clampf(mp.y, min_ly, max_ly))
+	else:
+		var rx := clampf(mp.x, 1088.0, 1565.0)
+		if mp.x < 1085.0:
+			rx = 1108.0
+		var t := clampf((rx - 1088.0) / (1565.0 - 1088.0), 0.0, 1.0)
+		var min_ry := lerpf(756.0, 780.0, t)
+		var max_ry := lerpf(794.0, 840.0, t)
+		return Vector2(rx, clampf(mp.y, min_ry, max_ry))
+
+func _move_player_smart(dest: Vector2, arrive_cb: Callable = Callable()) -> void:
+	if state["scene"] == "claro" and state["time_of_day"] == "night":
+		var start_left := player_puppet.position.x < NIGHT_STREAM_SPLIT_X
+		var dest_left := dest.x < NIGHT_STREAM_SPLIT_X
+		if start_left != dest_left:
+			var takeoff := NIGHT_JUMP_LEFT if start_left else NIGHT_JUMP_RIGHT
+			var landing := NIGHT_JUMP_RIGHT if start_left else NIGHT_JUMP_LEFT
+			var steps := [
+				{"pos": takeoff, "height": _compute_depth_height(takeoff.y), "jump": false},
+				{"pos": landing, "height": _compute_depth_height(landing.y), "jump": true},
+				{"pos": dest, "height": _compute_depth_height(dest.y), "jump": false}
+			]
+			player_puppet.walk_path(steps, arrive_cb)
+			return
+	player_puppet.walk_to(dest, _compute_depth_height(dest.y), arrive_cb)
 
 func _avoid_companion_overlap(pt: Vector2) -> Vector2:
 	var out := pt
@@ -437,7 +516,7 @@ func _rebuild_scene_hotspots() -> void:
 			_add_night_orb("o3", Vector2(1630, 788), "Un orbe tibio que flota en silencio, lejos del resplandor de la ciudad.")
 			_add_tree_altar(Vector2(1258, 550))
 			_add_portal_pill("<< Ir al Puesto", Vector2(230, 928), func() -> void:
-				player_puppet.walk_to(Vector2(330, 835), _compute_depth_height(835.0), func() -> void:
+				_move_player_smart(Vector2(330, 818), func() -> void:
 					_switch_scene("compuerta")
 				)
 			)
@@ -488,17 +567,23 @@ func _rebuild_scene_hotspots() -> void:
 			)
 		)
 	elif sc == "observatorio":
-		# Mesa de piedra grabada con pergamino estelar
+		# Mesa de piedra grabada con pergamino estelar (se detiene en los tablones despejados delante, sin pisar pedestal ni mesa)
 		_add_invisible_zone(Vector2(1445, 760), Vector2(240, 150), true, func() -> void:
-			player_puppet.walk_to(Vector2(1150, 858), _compute_depth_height(858.0), _inspect_observatory_stone_table)
+			player_puppet.walk_to(Vector2(1205, 934), _compute_depth_height(934.0), func() -> void:
+				player_puppet.set_facing_left(false)
+				_inspect_observatory_stone_table()
+			)
 		)
-		# Telescopio y Astrolabio de Bronce
+		# Telescopio y Astrolabio de Bronce (se detiene a la izquierda del pedestal de madera sin superponerse)
 		_add_invisible_zone(Vector2(1205, 565), Vector2(215, 250), true, func() -> void:
-			player_puppet.walk_to(Vector2(1070, 838), _compute_depth_height(838.0), _open_observatory_modal)
+			player_puppet.walk_to(Vector2(1005, 862), _compute_depth_height(862.0), func() -> void:
+				player_puppet.set_facing_left(false)
+				_open_observatory_modal()
+			)
 		)
 		# Escalera de regreso al Claro nocturno
 		_add_portal_pill("<< Bajar al Claro", Vector2(220, 745), func() -> void:
-			player_puppet.walk_to(Vector2(355, 845), _compute_depth_height(845.0), func() -> void:
+			player_puppet.walk_to(Vector2(435, 855), _compute_depth_height(855.0), func() -> void:
 				_switch_scene("claro")
 			)
 		)
@@ -592,7 +677,9 @@ func _add_tree_altar(pos: Vector2) -> void:
 	btn.add_theme_stylebox_override("normal", sb)
 	btn.add_theme_stylebox_override("hover", sb)
 	btn.modulate.a = 0.08
-	btn.pressed.connect(_open_tree_modal)
+	btn.pressed.connect(func() -> void:
+		_move_player_smart(Vector2(1225, 782), _open_tree_modal)
+	)
 	hotspots_root.add_child(btn)
 	tree_altar_btn = btn
 
@@ -641,19 +728,22 @@ func _switch_scene(target_scene: String) -> void:
 	ambient_vfx.set_scene_mode(vfx_key)
 
 	night_orbs_visual.visible = false
+	if obs_beacon_visual != null:
+		obs_beacon_visual.visible = false
 	bg_sprite.material = null
 
 	if target_scene == "claro":
 		chipy_puppet.visible = true
-		chipy_puppet.position = Vector2(1055, 866)
-		chipy_puppet.set_target_height_px(152.0)
 		buho_puppet.visible = state["met_arquimedes"] or state["water_restored"] or is_night
-		buho_puppet.position = Vector2(1385, 864)
-		buho_puppet.set_target_height_px(218.0)
-		player_puppet.position = Vector2(880, 888) if not is_night else Vector2(535, 892)
-		player_puppet.set_target_height_px(_compute_depth_height(player_puppet.position.y))
 
 		if not is_night:
+			chipy_puppet.position = Vector2(1055, 866)
+			chipy_puppet.set_target_height_px(152.0)
+			buho_puppet.position = Vector2(1385, 864)
+			buho_puppet.set_target_height_px(218.0)
+			player_puppet.position = Vector2(880, 888)
+			player_puppet.set_target_height_px(_compute_depth_height(player_puppet.position.y))
+
 			audio.set_mode("day")
 			badge_lbl.text = "El Claro del Umbral · Día"
 			if state["water_restored"]:
@@ -666,6 +756,14 @@ func _switch_scene(target_scene: String) -> void:
 			else:
 				_set_bg_texture("res://assets/fondos/escena_1_claro_seco_dia.jpg")
 		else:
+			# De noche, Chipy y el jugador están sobre el pasto seco de la orilla izquierda y Arquímedes sobre el pasto seco de la derecha
+			chipy_puppet.position = Vector2(685, 825)
+			chipy_puppet.set_target_height_px(146.0)
+			buho_puppet.position = Vector2(1435, 812)
+			buho_puppet.set_target_height_px(212.0)
+			player_puppet.position = Vector2(520, 836)
+			player_puppet.set_target_height_px(_compute_depth_height(player_puppet.position.y))
+
 			audio.set_mode("night")
 			badge_lbl.text = "El Claro Mágico · Noche"
 			_set_bg_texture("res://assets/fondos/escena_3_claro_noche.jpg")
@@ -717,16 +815,18 @@ func _switch_scene(target_scene: String) -> void:
 		audio.set_mode("night")
 		_set_bg_texture("res://assets/fondos/escena_4_observatorio_noche.jpg")
 		chipy_puppet.visible = true
-		chipy_puppet.position = Vector2(735, 812)
+		chipy_puppet.position = Vector2(705, 812)
 		chipy_puppet.set_target_height_px(136.0)
 		buho_puppet.visible = true
-		buho_puppet.position = Vector2(895, 806)
+		buho_puppet.position = Vector2(865, 808)
 		buho_puppet.set_target_height_px(198.0)
 		badge_lbl.text = "Cap. 2 · Observatorio de las Copas · Noche"
-		player_puppet.position = Vector2(460, 880)
+		player_puppet.position = Vector2(480, 880)
 		player_puppet.set_target_height_px(_compute_depth_height(880.0))
 		_populate_ambient_night_orbs()
 		night_orbs_visual.visible = true
+		if obs_beacon_visual != null:
+			obs_beacon_visual.visible = bool(state["obs_puzzle"]["solved"])
 
 		if not state["visited_observatorio"]:
 			state["visited_observatorio"] = true
@@ -950,6 +1050,7 @@ func _build_ui() -> void:
 	_build_cabin_door_modal()
 	_build_tree_modal()
 	_build_observatory_modal()
+	_build_eyepiece_modal()
 
 func _hud_icon_btn(icon_path: String, txt: String, cb: Callable) -> Button:
 	var btn := _styled_pill_button("")
@@ -1767,7 +1868,7 @@ func _try_enter_observatorio() -> void:
 			"El sendero hacia las copas altas es intrincado de noche, %s. Necesitás el Mapa del Guardabosques y la Brújula antigua que quedaron dentro de la cabaña del puesto." % state["player_name"]
 		)
 		return
-	player_puppet.walk_to(Vector2(950, 840), _compute_depth_height(840.0), func() -> void:
+	_move_player_smart(Vector2(1135, 776), func() -> void:
 		_switch_scene("observatorio")
 	)
 
@@ -1929,10 +2030,160 @@ func _add_obs_prep_card(parent_row: HBoxContainer, key: String, title_t: String,
 
 func _open_observatory_modal() -> void:
 	if state["obs_puzzle"]["solved"]:
-		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "El Faro Estelar ya brilla con luz ámbar suave guiando a las aves nocturnas por encima del valle.")
+		_open_eyepiece_modal()
 		return
 	_refresh_obs_ui()
 	obs_modal.visible = true
+
+func _build_obs_beacon_visual() -> void:
+	obs_beacon_visual = Node2D.new()
+	obs_beacon_visual.visible = false
+	# Haz cálido ámbar proyectado desde el prisma del astrolabio/telescopio hacia el cielo del Monte Norte
+	var beam_outer := Polygon2D.new()
+	beam_outer.polygon = PackedVector2Array([
+		Vector2(1124, 540),
+		Vector2(1148, 518),
+		Vector2(760, 88),
+		Vector2(575, 88)
+	])
+	beam_outer.color = Color(1.0, 0.78, 0.34, 0.17)
+	obs_beacon_visual.add_child(beam_outer)
+
+	var beam_core := Polygon2D.new()
+	beam_core.polygon = PackedVector2Array([
+		Vector2(1130, 535),
+		Vector2(1142, 524),
+		Vector2(705, 88),
+		Vector2(630, 88)
+	])
+	beam_core.color = Color(1.0, 0.88, 0.52, 0.24)
+	obs_beacon_visual.add_child(beam_core)
+
+	var halo := Polygon2D.new()
+	var h_pts := PackedVector2Array()
+	for i in range(24):
+		var a := TAU * float(i) / 24.0
+		h_pts.append(Vector2(1135, 532) + Vector2(cos(a) * 44.0, sin(a) * 44.0))
+	halo.polygon = h_pts
+	halo.color = Color(1.0, 0.85, 0.42, 0.34)
+	obs_beacon_visual.add_child(halo)
+	world_root.add_child(obs_beacon_visual)
+
+func _build_eyepiece_modal() -> void:
+	eyepiece_modal = _make_modal_backdrop()
+	var paper := TextureRect.new()
+	paper.texture = tex_parchment
+	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.size = Vector2(1020, 650)
+	paper.position = Vector2((VIEW_W - 1020) * 0.5, (VIEW_H - 650) * 0.5)
+	eyepiece_modal.add_child(paper)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(118, 78)
+	vb.size = Vector2(784, 494)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	paper.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Vista por el Ocular del Telescopio"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.20, 0.13, 0.06))
+	head.add_child(title)
+	var cl := _styled_pill_button("X")
+	cl.pressed.connect(func() -> void: eyepiece_modal.visible = false)
+	head.add_child(cl)
+
+	var sub := Label.new()
+	sub.text = "Con el Faro Estelar encendido, enfocá la lente de bronce hacia tres puntos lejanos del valle:"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.add_theme_font_override("font", font_hand_bold)
+	sub.add_theme_font_size_override("font_size", 19)
+	sub.add_theme_color_override("font_color", Color(0.32, 0.22, 0.12))
+	vb.add_child(sub)
+
+	var sights := [
+		{
+			"btn": "1. Bandada del Norte",
+			"title": "Corredor Aéreo del Monte Norte",
+			"desc": "A través de la lente se distingue una bandada de aves migratorias planeando en formación serena bajo el pulso ámbar del faro. Ya no giran desorientadas hacia los reflectores blancos de la ruta.",
+			"journal": "Avistamiento 1: Las aves migratorias recuperaron su corredor nocturno gracias al filtro ámbar."
+		},
+		{
+			"btn": "2. Invernadero Fronterizo",
+			"title": "El Viejo Invernadero del Humedal",
+			"desc": "Donde el arroyo baja hacia los límites de Valle Alto asoma una cúpula antigua de hierro y vidrio cubierta de enredaderas. Allí las raíces del humedal filtraban el agua antes de llegar al pueblo... parece un lugar clave para explorar pronto.",
+			"journal": "Avistamiento 2: Divisaste un antiguo Invernadero en el humedal fronterizo entre el bosque y Valle Alto."
+		},
+		{
+			"btn": "3. Peñón de los Ecos",
+			"title": "Las Grietas de Cristal en la Ladera",
+			"desc": "En la pared rocosa del norte brillan pequeños cuarzos que vibran con el viento. El Maestro Arquímedes cuenta que allí habitan murciélagos polinizadores que se guían por el eco y sufren el ruido de las máquinas.",
+			"journal": "Avistamiento 3: Descubriste el Peñón de los Ecos en la ladera norte, refugio de fauna nocturna."
+		}
+	]
+
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 14)
+	vb.add_child(btn_row)
+
+	for s in sights:
+		var sb_item: Dictionary = s
+		var b := _styled_pill_button(sb_item["btn"])
+		b.pressed.connect(func() -> void:
+			audio.play_sfx("chime")
+			eyepiece_title_lbl.text = sb_item["title"]
+			eyepiece_desc_lbl.text = sb_item["desc"]
+			_add_journal(sb_item["journal"])
+		)
+		btn_row.add_child(b)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(740, 195)
+	var csb := StyleBoxFlat.new()
+	csb.bg_color = Color(0.14, 0.18, 0.28, 0.94)
+	csb.border_color = Color(0.76, 0.60, 0.32, 0.95)
+	csb.set_border_width_all(3)
+	csb.set_corner_radius_all(18)
+	csb.content_margin_left = 22
+	csb.content_margin_right = 22
+	csb.content_margin_top = 16
+	csb.content_margin_bottom = 16
+	card.add_theme_stylebox_override("panel", csb)
+	vb.add_child(card)
+
+	var cv := VBoxContainer.new()
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_theme_constant_override("separation", 8)
+	card.add_child(cv)
+
+	eyepiece_title_lbl = Label.new()
+	eyepiece_title_lbl.text = sights[0]["title"]
+	eyepiece_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	eyepiece_title_lbl.add_theme_font_override("font", font_calligraphic)
+	eyepiece_title_lbl.add_theme_font_size_override("font_size", 36)
+	eyepiece_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.56))
+	cv.add_child(eyepiece_title_lbl)
+
+	eyepiece_desc_lbl = Label.new()
+	eyepiece_desc_lbl.text = sights[0]["desc"]
+	eyepiece_desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	eyepiece_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	eyepiece_desc_lbl.add_theme_font_override("font", font_hand)
+	eyepiece_desc_lbl.add_theme_font_size_override("font_size", 19)
+	eyepiece_desc_lbl.add_theme_color_override("font_color", Color(0.95, 0.94, 0.90))
+	cv.add_child(eyepiece_desc_lbl)
+
+func _open_eyepiece_modal() -> void:
+	audio.play_sfx("click")
+	eyepiece_modal.visible = true
 
 func _refresh_obs_ui() -> void:
 	var op: Dictionary = state["obs_puzzle"]
@@ -1954,15 +2205,17 @@ func _try_solve_observatory() -> void:
 	var rings: Array = op["rings"]
 	if rings[0] == 0 and rings[1] == 0 and rings[2] == 0:
 		op["solved"] = true
+		if obs_beacon_visual != null:
+			obs_beacon_visual.visible = true
 		audio.play_sfx("orb")
 		obs_modal.visible = false
 		_add_journal("Capítulo 2 Completado: Encendiste el Faro Estelar de luz ámbar, protegiendo el vuelo nocturno de las aves migratorias.")
 		_open_scroll("Epílogo · Capítulo 2 Completado", "El Faro de las Copas", [
 			"El prisma de bronce capturó el brillo de la constelación del Búho Mayor y proyectó un pulso tibio de luz ámbar sobre las copas más altas, sin encandilar al bosque.\n\nA lo lejos, una bandada silenciosa de aves nocturnas corrigió su rumbo alejándose del resplandor artificial de las grúas para descansar en las ramas seguras del valle.",
-			"—La ciencia y el respeto caminan juntos, %s —dijo el Maestro Arquímedes acomodándose los anteojos—. No hace falta apagar al mundo humano para salvar al bosque; alcanza con aprender a iluminar sin cegar.\n\n¡Felicitaciones! Completaste los Capítulos 1 y 2 de El Claro del Umbral." % state["player_name"]
-		], "Celebrar en el Mirador", func() -> void:
-			objective_lbl.text = "Capítulos 1 y 2 completados — El Claro y el Observatorio están en armonía"
-			_set_dialogue("Chipy", "chipy", "alegre", "¡Lo logramos, %s! Agua limpia abajo y estrellas claras arriba. ¡Este equipo es imparable!" % state["player_name"])
+			"—La ciencia y el respeto caminan juntos, %s —dijo el Maestro Arquímedes acomodándose los anteojos—. No hace falta apagar al mundo humano para salvar al bosque; alcanza con aprender a iluminar sin cegar.\n\nAhora podés tocar el Telescopio calibrado para observar el horizonte lejano a través de su ocular." % state["player_name"]
+		], "Observar el Mirador", func() -> void:
+			objective_lbl.text = "Faro Estelar encendido — Tocá el Telescopio para explorar el horizonte por el ocular"
+			_set_dialogue("Chipy", "chipy", "alegre", "¡Mirá ese haz dorado en el cielo, %s! ¡Asomate de nuevo al Telescopio para espiar qué se ve a lo lejos en el valle!" % state["player_name"])
 		)
 	else:
 		obs_feedback_lbl.text = "La luz todavía se dispersa o encandila. Revisá la tabla en la mesa de piedra con tu Lupa (Monte Norte · Búho Mayor · Ámbar Suave)."
@@ -2034,6 +2287,8 @@ func _update_character_depth_sort() -> void:
 
 func _process(delta: float) -> void:
 	_update_character_depth_sort()
+	if obs_beacon_visual != null and obs_beacon_visual.visible:
+		obs_beacon_visual.modulate.a = 0.84 + 0.16 * sin(float(Time.get_ticks_msec()) * 0.0025)
 	if not is_typing:
 		return
 	type_accum += delta

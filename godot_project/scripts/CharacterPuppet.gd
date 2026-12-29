@@ -2,15 +2,22 @@ class_name CharacterPuppet
 extends Node2D
 
 signal clicked(kind: String)
+signal jump_started(pos: Vector2)
+signal jump_landed(pos: Vector2)
 
 var kind: String = "boy" # "boy" | "girl" | "chipy" | "buho"
 var is_walking: bool = false
+var is_jumping: bool = false
 var is_speaking: bool = false
 var beak_open: bool = false
 var facing_left: bool = false
 
 var walk_target: Vector2 = Vector2.ZERO
 var walk_speed: float = 225.0
+var jump_start: Vector2 = Vector2.ZERO
+var jump_elapsed: float = 0.0
+var jump_duration: float = 0.54
+var path_queue: Array = []
 var on_arrive_cb: Callable = Callable()
 var anim_time: float = 0.0
 
@@ -205,31 +212,108 @@ func _set_walking_visual(walking_now: bool) -> void:
 		else:
 			walk_sprite.stop()
 
+func set_facing_left(face_l: bool) -> void:
+	facing_left = face_l
+	_apply_flip_scale()
+
 func walk_to(dest: Vector2, target_height: float, arrive_cb: Callable = Callable()) -> void:
-	walk_target = dest
+	walk_path([{"pos": dest, "height": target_height, "jump": false}], arrive_cb)
+
+func walk_path(steps: Array, arrive_cb: Callable = Callable()) -> void:
+	path_queue = steps.duplicate()
 	on_arrive_cb = arrive_cb
-	if absf(dest.x - position.x) > 4.0:
-		facing_left = dest.x < position.x
-		_apply_flip_scale()
-	var should_walk := position.distance_to(dest) > 6.0
-	_set_walking_visual(should_walk)
-	if not is_walking:
-		set_target_height_px(target_height)
+	is_jumping = false
+	if visual_root:
+		visual_root.position.y = 0.0
+	_begin_next_path_step()
+
+func _begin_next_path_step() -> void:
+	if path_queue.is_empty():
+		is_jumping = false
+		_set_walking_visual(false)
+		if visual_root:
+			visual_root.position.y = 0.0
 		if on_arrive_cb.is_valid():
 			var cb := on_arrive_cb
 			on_arrive_cb = Callable()
 			cb.call()
+		return
+
+	var step: Dictionary = path_queue.pop_front()
+	var dest: Vector2 = step["pos"]
+	var target_height: float = step["height"]
+	var do_jump: bool = step.get("jump", false)
+	walk_target = dest
+
+	if absf(dest.x - position.x) > 4.0:
+		facing_left = dest.x < position.x
+		_apply_flip_scale()
+
+	var dist := position.distance_to(dest)
+	if dist <= 6.0 and not do_jump:
+		position = dest
+		set_target_height_px(target_height)
+		_begin_next_path_step()
+		return
+
+	set_meta("goal_height", target_height)
+	set_meta("start_height", base_scale * tex_size.y)
+	set_meta("total_dist", maxf(1.0, dist))
+
+	if do_jump:
+		is_jumping = true
+		is_walking = true
+		jump_start = position
+		jump_elapsed = 0.0
+		jump_duration = clampf(dist / 520.0, 0.44, 0.62)
+		if walk_sprite != null:
+			walk_sprite.visible = true
+			idle_rig_root.visible = false
+			walk_sprite.stop()
+			walk_sprite.frame = 1
+		jump_started.emit(position)
 	else:
-		set_meta("goal_height", target_height)
-		set_meta("start_height", base_scale * tex_size.y)
-		set_meta("total_dist", maxf(1.0, position.distance_to(dest)))
+		is_jumping = false
+		_set_walking_visual(true)
 
 func stop_walk() -> void:
+	path_queue.clear()
+	is_jumping = false
+	if visual_root:
+		visual_root.position.y = 0.0
 	_set_walking_visual(false)
 	on_arrive_cb = Callable()
 
 func _process(delta: float) -> void:
 	anim_time += delta
+
+	if is_jumping:
+		jump_elapsed += delta
+		var t := clampf(jump_elapsed / maxf(0.05, jump_duration), 0.0, 1.0)
+		position = jump_start.lerp(walk_target, t)
+		var h_now := lerpf(get_meta("start_height"), get_meta("goal_height"), t)
+		set_target_height_px(h_now)
+		var arc := sin(t * PI) * 96.0
+		if visual_root:
+			visual_root.position.y = -arc
+		if walk_sprite != null:
+			if t < 0.14:
+				walk_sprite.frame = 1
+			elif t < 0.84:
+				walk_sprite.frame = 0
+			else:
+				walk_sprite.frame = 3
+		if shadow_poly:
+			var sw := (h_now / 430.0) * (1.0 - 0.38 * sin(t * PI))
+			shadow_poly.scale = Vector2(sw, sw)
+		if t >= 1.0:
+			is_jumping = false
+			if visual_root:
+				visual_root.position.y = 0.0
+			set_target_height_px(get_meta("goal_height"))
+			jump_landed.emit(position)
+			_begin_next_path_step()
+		return
 
 	if is_walking:
 		var to_dest := walk_target - position
@@ -237,13 +321,9 @@ func _process(delta: float) -> void:
 		var step := walk_speed * delta
 		if dist <= step:
 			position = walk_target
-			_set_walking_visual(false)
 			if has_meta("goal_height"):
 				set_target_height_px(get_meta("goal_height"))
-			if on_arrive_cb.is_valid():
-				var cb := on_arrive_cb
-				on_arrive_cb = Callable()
-				cb.call()
+			_begin_next_path_step()
 		else:
 			position += (to_dest / dist) * step
 			if has_meta("goal_height"):
