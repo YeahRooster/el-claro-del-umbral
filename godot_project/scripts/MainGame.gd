@@ -364,21 +364,30 @@ func _clamp_walk_point(mp: Vector2) -> Vector2:
 	var is_night: bool = (state["time_of_day"] == "night")
 	var pt: Vector2
 	if sc == "observatorio":
-		# Evitar escalera izquierda (x < 435), baranda trasera (y < 812),
-		# pedestal cuadrado del telescopio (x > 1015, y < 898..934) y mesa de piedra (x > 1215)
-		var x := clampf(mp.x, 435.0, 1215.0)
-		var min_y := 812.0
-		if x > 1015.0:
+		# Seguir la curva real de la baranda izquierda (x=485..755 baja de y=872 a y=824),
+		# el borde trasero (y >= 824), el pedestal del telescopio (x > 1015, y >= 898..936) y la mesa de piedra (x <= 1215).
+		var x := clampf(mp.x, 485.0, 1215.0)
+		var min_y := 824.0
+		if x < 755.0:
+			var tl := clampf((x - 485.0) / (755.0 - 485.0), 0.0, 1.0)
+			min_y = lerpf(874.0, 824.0, tl)
+		elif x > 1015.0:
 			var tp := clampf((x - 1015.0) / 200.0, 0.0, 1.0)
-			min_y = lerpf(898.0, 934.0, tp)
+			min_y = lerpf(898.0, 936.0, tp)
 		pt = Vector2(x, clampf(mp.y, min_y, 956.0))
 	elif sc == "cabana":
-		pt = Vector2(clampf(mp.x, 380.0, 1050.0), clampf(mp.y, 810.0, 955.0))
+		var x := clampf(mp.x, 380.0, 1135.0)
+		var min_y := 818.0
+		if x > 920.0:
+			var tc := clampf((x - 920.0) / 215.0, 0.0, 1.0)
+			min_y = lerpf(818.0, 918.0, tc)
+		pt = Vector2(x, clampf(mp.y, min_y, 955.0))
 	elif sc == "compuerta":
-		var x := clampf(mp.x, 340.0, 810.0)
-		var t := (x - 340.0) / (810.0 - 340.0)
-		var min_y := lerpf(795.0, 650.0, t)
-		var max_y := lerpf(915.0, 760.0, t)
+		# Mantenerse estrictamente sobre el sendero de tierra a la izquierda del muro de piedra
+		var x := clampf(mp.x, 350.0, 695.0)
+		var t := (x - 350.0) / (695.0 - 350.0)
+		var min_y := lerpf(835.0, 678.0, t)
+		var max_y := lerpf(935.0, 738.0, t)
 		pt = Vector2(x, clampf(mp.y, min_y, max_y))
 	elif sc == "claro" and is_night:
 		pt = _clamp_night_claro_point(mp)
@@ -534,12 +543,13 @@ func _rebuild_scene_hotspots() -> void:
 					_open_cabin_door_modal()
 			)
 		)
-		# Electrical Junction Box on Wooden Post
+		# Electrical Junction Box on Wooden Post (se detiene en el sendero junto al poste sin pisar el muro de piedra)
 		_add_invisible_zone(Vector2(884, 658), Vector2(106, 130), true, func() -> void:
 			if state["circuit"]["solved"]:
 				_set_dialogue(state["player_name"], "player", "alegre", "La compuerta ya está levantada y el agua fluye con fuerza hacia el Claro.")
 				return
-			player_puppet.walk_to(Vector2(760, 705), _compute_depth_height(705.0), func() -> void:
+			player_puppet.walk_to(Vector2(692, 732), _compute_depth_height(732.0), func() -> void:
+				player_puppet.set_facing_left(false)
 				_open_circuit_modal()
 			)
 		)
@@ -583,7 +593,7 @@ func _rebuild_scene_hotspots() -> void:
 		)
 		# Escalera de regreso al Claro nocturno
 		_add_portal_pill("<< Bajar al Claro", Vector2(220, 745), func() -> void:
-			player_puppet.walk_to(Vector2(435, 855), _compute_depth_height(855.0), func() -> void:
+			player_puppet.walk_to(Vector2(488, 878), _compute_depth_height(878.0), func() -> void:
 				_switch_scene("claro")
 			)
 		)
@@ -815,14 +825,14 @@ func _switch_scene(target_scene: String) -> void:
 		audio.set_mode("night")
 		_set_bg_texture("res://assets/fondos/escena_4_observatorio_noche.jpg")
 		chipy_puppet.visible = true
-		chipy_puppet.position = Vector2(705, 812)
+		chipy_puppet.position = Vector2(725, 826)
 		chipy_puppet.set_target_height_px(136.0)
 		buho_puppet.visible = true
-		buho_puppet.position = Vector2(865, 808)
+		buho_puppet.position = Vector2(880, 818)
 		buho_puppet.set_target_height_px(198.0)
 		badge_lbl.text = "Cap. 2 · Observatorio de las Copas · Noche"
-		player_puppet.position = Vector2(480, 880)
-		player_puppet.set_target_height_px(_compute_depth_height(880.0))
+		player_puppet.position = Vector2(510, 892)
+		player_puppet.set_target_height_px(_compute_depth_height(892.0))
 		_populate_ambient_night_orbs()
 		night_orbs_visual.visible = true
 		if obs_beacon_visual != null:
