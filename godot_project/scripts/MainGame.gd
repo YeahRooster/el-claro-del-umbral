@@ -698,7 +698,8 @@ func _rebuild_scene_hotspots() -> void:
 		_add_hidden_object("brujula", Vector2(1506, 578), 48.0, -10.0, true)
 		_add_hidden_object("mapa", Vector2(1060, 332), 78.0, -5.0, true)
 		if not (state["inventory"] as Array).has("farol"):
-			_add_hidden_object("fosforos", Vector2(955, 426), 60.0, -6.0, false)
+			# Apoyado sobre la repisa de madera derecha junto a las piñas
+			_add_hidden_object("fosforos", Vector2(1715, 422), 56.0, 0.0, false)
 		if not (state["inventory"] as Array).has("pano_humedo"):
 			_add_hidden_object("pano", Vector2(1042, 682), 62.0, 8.0, true)
 		# Open Ranger Diary on workbench
@@ -1306,7 +1307,7 @@ func _build_parchment_scroll_modal() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
 	paper.size = Vector2(1180, 760)
 	paper.position = Vector2((VIEW_W - 1180) * 0.5, (VIEW_H - 760) * 0.5)
 	scroll_modal.add_child(paper)
@@ -1395,14 +1396,14 @@ func _build_inspect_modal() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	paper.size = Vector2(760, 560)
-	paper.position = Vector2((VIEW_W - 760) * 0.5, (VIEW_H - 560) * 0.5)
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
+	paper.size = Vector2(820, 580)
+	paper.position = Vector2((VIEW_W - 820) * 0.5, (VIEW_H - 580) * 0.5)
 	inspect_modal.add_child(paper)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(95, 68)
-	vb.size = Vector2(570, 424)
+	vb.position = Vector2(115, 76)
+	vb.size = Vector2(590, 428)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 12)
 	paper.add_child(vb)
@@ -1486,14 +1487,14 @@ func _build_backpack_modal() -> void:
 	var satchel := TextureRect.new()
 	satchel.texture = tex_backpack_panel
 	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	satchel.size = Vector2(1060, 700)
-	satchel.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 700) * 0.5)
+	satchel.stretch_mode = TextureRect.STRETCH_SCALE
+	satchel.size = Vector2(1080, 710)
+	satchel.position = Vector2((VIEW_W - 1080) * 0.5, (VIEW_H - 710) * 0.5)
 	backpack_modal.add_child(satchel)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(78, 66)
-	vb.size = Vector2(904, 568)
+	vb.position = Vector2(96, 68)
+	vb.size = Vector2(888, 574)
 	vb.add_theme_constant_override("separation", 12)
 	satchel.add_child(vb)
 
@@ -1703,14 +1704,14 @@ func _build_journal_modal() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	paper.size = Vector2(1060, 720)
-	paper.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 720) * 0.5)
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
+	paper.size = Vector2(1080, 720)
+	paper.position = Vector2((VIEW_W - 1080) * 0.5, (VIEW_H - 720) * 0.5)
 	journal_modal.add_child(paper)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(120, 82)
-	vb.size = Vector2(820, 555)
+	vb.position = Vector2(135, 86)
+	vb.size = Vector2(810, 548)
 	vb.add_theme_constant_override("separation", 12)
 	paper.add_child(vb)
 
@@ -1756,14 +1757,14 @@ func _build_circuit_modal() -> void:
 	var satchel := TextureRect.new()
 	satchel.texture = tex_backpack_panel
 	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	satchel.size = Vector2(1080, 620)
-	satchel.position = Vector2((VIEW_W - 1080) * 0.5, (VIEW_H - 620) * 0.5)
+	satchel.stretch_mode = TextureRect.STRETCH_SCALE
+	satchel.size = Vector2(1140, 650)
+	satchel.position = Vector2((VIEW_W - 1140) * 0.5, (VIEW_H - 650) * 0.5)
 	circuit_modal.add_child(satchel)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(78, 62)
-	vb.size = Vector2(924, 496)
+	vb.position = Vector2(96, 68)
+	vb.size = Vector2(948, 514)
 	vb.add_theme_constant_override("separation", 18)
 	satchel.add_child(vb)
 
@@ -1965,14 +1966,14 @@ func _build_cabin_door_modal() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	paper.size = Vector2(960, 620)
-	paper.position = Vector2((VIEW_W - 960) * 0.5, (VIEW_H - 620) * 0.5)
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
+	paper.size = Vector2(980, 630)
+	paper.position = Vector2((VIEW_W - 980) * 0.5, (VIEW_H - 630) * 0.5)
 	cabin_door_modal.add_child(paper)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(115, 78)
-	vb.size = Vector2(730, 464)
+	vb.position = Vector2(130, 82)
+	vb.size = Vector2(720, 466)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 16)
 	paper.add_child(vb)
@@ -2051,14 +2052,14 @@ func _build_tree_modal() -> void:
 	var satchel := TextureRect.new()
 	satchel.texture = tex_backpack_panel
 	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	satchel.size = Vector2(1040, 610)
-	satchel.position = Vector2((VIEW_W - 1040) * 0.5, (VIEW_H - 610) * 0.5)
+	satchel.stretch_mode = TextureRect.STRETCH_SCALE
+	satchel.size = Vector2(1060, 630)
+	satchel.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 630) * 0.5)
 	tree_modal.add_child(satchel)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(76, 62)
-	vb.size = Vector2(888, 486)
+	vb.position = Vector2(96, 68)
+	vb.size = Vector2(868, 494)
 	vb.add_theme_constant_override("separation", 18)
 	satchel.add_child(vb)
 
@@ -2246,14 +2247,14 @@ func _build_observatory_modal() -> void:
 	var satchel := TextureRect.new()
 	satchel.texture = tex_backpack_panel
 	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	satchel.size = Vector2(1100, 650)
-	satchel.position = Vector2((VIEW_W - 1100) * 0.5, (VIEW_H - 650) * 0.5)
+	satchel.stretch_mode = TextureRect.STRETCH_SCALE
+	satchel.size = Vector2(1120, 670)
+	satchel.position = Vector2((VIEW_W - 1120) * 0.5, (VIEW_H - 670) * 0.5)
 	obs_modal.add_child(satchel)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(76, 58)
-	vb.size = Vector2(948, 534)
+	vb.position = Vector2(96, 68)
+	vb.size = Vector2(928, 534)
 	vb.add_theme_constant_override("separation", 14)
 	satchel.add_child(vb)
 
@@ -2392,35 +2393,41 @@ func _open_observatory_modal() -> void:
 func _build_obs_beacon_visual() -> void:
 	obs_beacon_visual = Node2D.new()
 	obs_beacon_visual.visible = false
-	# Haz cálido ámbar proyectado desde el prisma del astrolabio/telescopio hacia el cielo del Monte Norte
+	# Haz cálido ámbar saliendo coaxialmente de la boca circular frontal del telescopio (1147,474)-(1173,432)
 	var beam_outer := Polygon2D.new()
 	beam_outer.polygon = PackedVector2Array([
-		Vector2(1124, 540),
-		Vector2(1148, 518),
-		Vector2(760, 88),
-		Vector2(575, 88)
+		Vector2(1147, 474),
+		Vector2(1173, 432),
+		Vector2(575, 0),
+		Vector2(385, 0)
 	])
-	beam_outer.color = Color(1.0, 0.78, 0.34, 0.17)
+	beam_outer.color = Color(1.0, 0.78, 0.34, 0.18)
 	obs_beacon_visual.add_child(beam_outer)
 
 	var beam_core := Polygon2D.new()
 	beam_core.polygon = PackedVector2Array([
-		Vector2(1130, 535),
-		Vector2(1142, 524),
-		Vector2(705, 88),
-		Vector2(630, 88)
+		Vector2(1153, 465),
+		Vector2(1167, 441),
+		Vector2(520, 0),
+		Vector2(440, 0)
 	])
-	beam_core.color = Color(1.0, 0.88, 0.52, 0.24)
+	beam_core.color = Color(1.0, 0.88, 0.52, 0.25)
 	obs_beacon_visual.add_child(beam_core)
 
-	var halo := Polygon2D.new()
+	# Brillo elíptico ajustado exactamente a la lente frontal inclinada del tubo de bronce
+	var lens_glow := Polygon2D.new()
 	var h_pts := PackedVector2Array()
+	var rot_a := deg_to_rad(-58.0)
 	for i in range(24):
 		var a := TAU * float(i) / 24.0
-		h_pts.append(Vector2(1135, 532) + Vector2(cos(a) * 44.0, sin(a) * 44.0))
-	halo.polygon = h_pts
-	halo.color = Color(1.0, 0.85, 0.42, 0.34)
-	obs_beacon_visual.add_child(halo)
+		var lx := cos(a) * 23.0
+		var ly := sin(a) * 10.0
+		var rx := lx * cos(rot_a) - ly * sin(rot_a)
+		var ry := lx * sin(rot_a) + ly * cos(rot_a)
+		h_pts.append(Vector2(1159, 453) + Vector2(rx, ry))
+	lens_glow.polygon = h_pts
+	lens_glow.color = Color(1.0, 0.90, 0.52, 0.52)
+	obs_beacon_visual.add_child(lens_glow)
 	world_root.add_child(obs_beacon_visual)
 
 func _build_eyepiece_modal() -> void:
@@ -2428,14 +2435,14 @@ func _build_eyepiece_modal() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	paper.size = Vector2(1020, 650)
-	paper.position = Vector2((VIEW_W - 1020) * 0.5, (VIEW_H - 650) * 0.5)
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
+	paper.size = Vector2(1060, 680)
+	paper.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 680) * 0.5)
 	eyepiece_modal.add_child(paper)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(118, 78)
-	vb.size = Vector2(784, 494)
+	vb.position = Vector2(138, 86)
+	vb.size = Vector2(784, 508)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 14)
 	paper.add_child(vb)
@@ -2592,14 +2599,14 @@ func _build_bark_zoom_modal() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	paper.size = Vector2(820, 620)
-	paper.position = Vector2((VIEW_W - 820) * 0.5, (VIEW_H - 620) * 0.5)
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
+	paper.size = Vector2(920, 640)
+	paper.position = Vector2((VIEW_W - 920) * 0.5, (VIEW_H - 640) * 0.5)
 	bark_zoom_modal.add_child(paper)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(105, 66)
-	vb.size = Vector2(610, 488)
+	vb.position = Vector2(130, 82)
+	vb.size = Vector2(660, 476)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 12)
 	paper.add_child(vb)
@@ -2662,13 +2669,13 @@ func _build_greenhouse_lock_modal() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	paper.size = Vector2(940, 620)
-	paper.position = Vector2((VIEW_W - 940) * 0.5, (VIEW_H - 620) * 0.5)
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
+	paper.size = Vector2(980, 640)
+	paper.position = Vector2((VIEW_W - 980) * 0.5, (VIEW_H - 640) * 0.5)
 	greenhouse_lock_modal.add_child(paper)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(115, 72)
+	vb.position = Vector2(135, 82)
 	vb.size = Vector2(710, 476)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_theme_constant_override("separation", 14)
@@ -2785,14 +2792,14 @@ func _build_wetland_basin_modal() -> void:
 	var satchel := TextureRect.new()
 	satchel.texture = tex_backpack_panel
 	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	satchel.size = Vector2(1040, 600)
-	satchel.position = Vector2((VIEW_W - 1040) * 0.5, (VIEW_H - 600) * 0.5)
+	satchel.stretch_mode = TextureRect.STRETCH_SCALE
+	satchel.size = Vector2(1060, 630)
+	satchel.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 630) * 0.5)
 	wetland_basin_modal.add_child(satchel)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(78, 60)
-	vb.size = Vector2(884, 480)
+	vb.position = Vector2(96, 68)
+	vb.size = Vector2(868, 494)
 	vb.add_theme_constant_override("separation", 18)
 	satchel.add_child(vb)
 
