@@ -237,6 +237,7 @@ func _build_world() -> void:
 	world_root.add_child(hotspots_root)
 
 	chars_root = Node2D.new()
+	chars_root.y_sort_enabled = true
 	world_root.add_child(chars_root)
 
 	player_puppet = CharacterPuppet.new()
@@ -247,14 +248,14 @@ func _build_world() -> void:
 
 	chipy_puppet = CharacterPuppet.new()
 	chipy_puppet.setup("chipy", "Chipy", true)
-	chipy_puppet.position = Vector2(1055, 895)
+	chipy_puppet.position = Vector2(1055, 866)
 	chipy_puppet.set_target_height_px(152.0)
 	chipy_puppet.clicked.connect(func(_k: String) -> void: _talk_to_chipy())
 	chars_root.add_child(chipy_puppet)
 
 	buho_puppet = CharacterPuppet.new()
 	buho_puppet.setup("buho", "Maestro Arquímedes", true)
-	buho_puppet.position = Vector2(1385, 895)
+	buho_puppet.position = Vector2(1385, 864)
 	buho_puppet.set_target_height_px(218.0)
 	buho_puppet.visible = false
 	buho_puppet.clicked.connect(func(_k: String) -> void: _talk_to_arquimedes())
@@ -342,16 +343,17 @@ func _any_modal_open() -> bool:
 
 func _clamp_walk_point(mp: Vector2) -> Vector2:
 	var sc: String = state["scene"]
+	var pt: Vector2
 	if sc == "observatorio":
-		return Vector2(clampf(mp.x, 340.0, 1220.0), clampf(mp.y, 800.0, 950.0))
+		pt = Vector2(clampf(mp.x, 340.0, 1220.0), clampf(mp.y, 800.0, 950.0))
 	elif sc == "cabana":
-		return Vector2(clampf(mp.x, 380.0, 1050.0), clampf(mp.y, 810.0, 955.0))
+		pt = Vector2(clampf(mp.x, 380.0, 1050.0), clampf(mp.y, 810.0, 955.0))
 	elif sc == "compuerta":
 		var x := clampf(mp.x, 340.0, 810.0)
 		var t := (x - 340.0) / (810.0 - 340.0)
 		var min_y := lerpf(795.0, 650.0, t)
 		var max_y := lerpf(915.0, 760.0, t)
-		return Vector2(x, clampf(mp.y, min_y, max_y))
+		pt = Vector2(x, clampf(mp.y, min_y, max_y))
 	else:
 		var x := clampf(mp.x, 305.0, 1575.0)
 		var min_y := 835.0
@@ -360,7 +362,16 @@ func _clamp_walk_point(mp: Vector2) -> Vector2:
 			var t := (x - 305.0) / (650.0 - 305.0)
 			min_y = lerpf(775.0, 835.0, t)
 			max_y = lerpf(845.0, 920.0, t)
-		return Vector2(x, clampf(mp.y, min_y, max_y))
+		pt = Vector2(x, clampf(mp.y, min_y, max_y))
+	return _avoid_companion_overlap(pt)
+
+func _avoid_companion_overlap(pt: Vector2) -> Vector2:
+	var out := pt
+	for npc in [chipy_puppet, buho_puppet]:
+		if npc != null and npc.visible:
+			if absf(out.x - npc.position.x) < 72.0 and absf(out.y - npc.position.y) < 26.0:
+				out.y = npc.position.y + 30.0
+	return out
 
 func _compute_depth_height(pos_y: float) -> float:
 	var sc: String = state["scene"]
@@ -479,11 +490,11 @@ func _rebuild_scene_hotspots() -> void:
 	elif sc == "observatorio":
 		# Mesa de piedra grabada con pergamino estelar
 		_add_invisible_zone(Vector2(1445, 760), Vector2(240, 150), true, func() -> void:
-			player_puppet.walk_to(Vector2(1150, 850), _compute_depth_height(850.0), _inspect_observatory_stone_table)
+			player_puppet.walk_to(Vector2(1150, 858), _compute_depth_height(858.0), _inspect_observatory_stone_table)
 		)
 		# Telescopio y Astrolabio de Bronce
 		_add_invisible_zone(Vector2(1205, 565), Vector2(215, 250), true, func() -> void:
-			player_puppet.walk_to(Vector2(1070, 825), _compute_depth_height(825.0), _open_observatory_modal)
+			player_puppet.walk_to(Vector2(1070, 838), _compute_depth_height(838.0), _open_observatory_modal)
 		)
 		# Escalera de regreso al Claro nocturno
 		_add_portal_pill("<< Bajar al Claro", Vector2(220, 745), func() -> void:
@@ -634,12 +645,12 @@ func _switch_scene(target_scene: String) -> void:
 
 	if target_scene == "claro":
 		chipy_puppet.visible = true
-		chipy_puppet.position = Vector2(1055, 895)
+		chipy_puppet.position = Vector2(1055, 866)
 		chipy_puppet.set_target_height_px(152.0)
 		buho_puppet.visible = state["met_arquimedes"] or state["water_restored"] or is_night
-		buho_puppet.position = Vector2(1385, 895)
+		buho_puppet.position = Vector2(1385, 864)
 		buho_puppet.set_target_height_px(218.0)
-		player_puppet.position = Vector2(880, 860) if not is_night else Vector2(535, 885)
+		player_puppet.position = Vector2(880, 888) if not is_night else Vector2(535, 892)
 		player_puppet.set_target_height_px(_compute_depth_height(player_puppet.position.y))
 
 		if not is_night:
@@ -706,14 +717,14 @@ func _switch_scene(target_scene: String) -> void:
 		audio.set_mode("night")
 		_set_bg_texture("res://assets/fondos/escena_4_observatorio_noche.jpg")
 		chipy_puppet.visible = true
-		chipy_puppet.position = Vector2(735, 845)
-		chipy_puppet.set_target_height_px(138.0)
+		chipy_puppet.position = Vector2(735, 812)
+		chipy_puppet.set_target_height_px(136.0)
 		buho_puppet.visible = true
-		buho_puppet.position = Vector2(895, 835)
-		buho_puppet.set_target_height_px(202.0)
+		buho_puppet.position = Vector2(895, 806)
+		buho_puppet.set_target_height_px(198.0)
 		badge_lbl.text = "Cap. 2 · Observatorio de las Copas · Noche"
-		player_puppet.position = Vector2(460, 875)
-		player_puppet.set_target_height_px(_compute_depth_height(875.0))
+		player_puppet.position = Vector2(460, 880)
+		player_puppet.set_target_height_px(_compute_depth_height(880.0))
 		_populate_ambient_night_orbs()
 		night_orbs_visual.visible = true
 
@@ -2010,7 +2021,19 @@ func _finish_typing_now() -> void:
 		b.pressed.connect(callback)
 		choices_box.add_child(b)
 
+func _update_character_depth_sort() -> void:
+	if chars_root == null:
+		return
+	var puppets: Array[Node2D] = [player_puppet, chipy_puppet, buho_puppet]
+	puppets.sort_custom(func(a: Node2D, b: Node2D) -> bool:
+		return a.position.y < b.position.y
+	)
+	for i in range(puppets.size()):
+		if puppets[i].get_index() != i:
+			chars_root.move_child(puppets[i], i)
+
 func _process(delta: float) -> void:
+	_update_character_depth_sort()
 	if not is_typing:
 		return
 	type_accum += delta
