@@ -10,17 +10,17 @@ var beak_open: bool = false
 var facing_left: bool = false
 
 var walk_target: Vector2 = Vector2.ZERO
-var walk_speed: float = 235.0
+var walk_speed: float = 225.0
 var on_arrive_cb: Callable = Callable()
 var anim_time: float = 0.0
-var walk_blend: float = 0.0
 
 var visual_root: Node2D
+var idle_rig_root: Node2D
+var walk_sprite: AnimatedSprite2D
 var shadow_poly: Polygon2D
 var name_label: Label
 var hit_btn: Button
 
-# Articulated joint pivots
 var joints: Dictionary = {}
 var base_scale: float = 1.0
 var tex_size: Vector2 = Vector2(305, 1050)
@@ -30,6 +30,7 @@ func setup(p_kind: String, label_text: String, interactive: bool = true) -> void
 	for c in get_children():
 		c.queue_free()
 	joints.clear()
+	walk_sprite = null
 
 	# Soft elliptical ground shadow beneath feet
 	shadow_poly = Polygon2D.new()
@@ -45,8 +46,12 @@ func setup(p_kind: String, label_text: String, interactive: bool = true) -> void
 	visual_root = Node2D.new()
 	add_child(visual_root)
 
+	idle_rig_root = Node2D.new()
+	visual_root.add_child(idle_rig_root)
+
 	if kind == "boy" or kind == "girl":
 		_build_human_rig(kind)
+		_build_side_walk_sprite(kind)
 	elif kind == "chipy":
 		_build_chipy_rig()
 	elif kind == "buho":
@@ -102,7 +107,6 @@ func _make_joint(parent_node: Node2D, tex_path: String, pivot_uv: Vector2, paren
 	var pivot_px := Vector2(tex_size.x * pivot_uv.x, tex_size.y * pivot_uv.y)
 	var j := Node2D.new()
 	if is_root_part:
-		# Root coordinates: bottom-center of canvas is (0, 0)
 		j.position = Vector2(pivot_px.x - tex_size.x * 0.5, pivot_px.y - tex_size.y)
 	else:
 		var parent_px := Vector2(tex_size.x * parent_pivot_uv.x, tex_size.y * parent_pivot_uv.y)
@@ -116,22 +120,35 @@ func _make_joint(parent_node: Node2D, tex_path: String, pivot_uv: Vector2, paren
 	parent_node.add_child(j)
 	return j
 
+func _build_side_walk_sprite(prefix: String) -> void:
+	var frames := SpriteFrames.new()
+	frames.add_animation("walk")
+	frames.set_animation_loop("walk", true)
+	frames.set_animation_speed("walk", 6.6)
+	for i in range(4):
+		frames.add_frame("walk", load("res://assets/walk/%s_walk_%d.png" % [prefix, i]))
+
+	walk_sprite = AnimatedSprite2D.new()
+	walk_sprite.sprite_frames = frames
+	walk_sprite.centered = false
+	# Walk canvas is 560x1050 with feet aligned at y=1040 and torso centered at x=280
+	walk_sprite.position = Vector2(-280.0, -1042.0)
+	walk_sprite.visible = false
+	visual_root.add_child(walk_sprite)
+
 func _build_human_rig(prefix: String) -> void:
 	var sample_tex: Texture2D = load("res://assets/rig/%s_torso.png" % prefix)
 	tex_size = sample_tex.get_size()
 
-	# Left Leg hierarchy (Hip -> Knee -> Ankle)
-	var hip_l := _make_joint(visual_root, "res://assets/rig/%s_thigh_l.png" % prefix, Vector2(0.40, 0.50), Vector2.ZERO, true)
+	var hip_l := _make_joint(idle_rig_root, "res://assets/rig/%s_thigh_l.png" % prefix, Vector2(0.40, 0.50), Vector2.ZERO, true)
 	var knee_l := _make_joint(hip_l, "res://assets/rig/%s_shin_l.png" % prefix, Vector2(0.39, 0.71), Vector2(0.40, 0.50))
 	var ankle_l := _make_joint(knee_l, "res://assets/rig/%s_foot_l.png" % prefix, Vector2(0.39, 0.90), Vector2(0.39, 0.71))
 
-	# Right Leg hierarchy (Hip -> Knee -> Ankle)
-	var hip_r := _make_joint(visual_root, "res://assets/rig/%s_thigh_r.png" % prefix, Vector2(0.58, 0.50), Vector2.ZERO, true)
+	var hip_r := _make_joint(idle_rig_root, "res://assets/rig/%s_thigh_r.png" % prefix, Vector2(0.58, 0.50), Vector2.ZERO, true)
 	var knee_r := _make_joint(hip_r, "res://assets/rig/%s_shin_r.png" % prefix, Vector2(0.60, 0.71), Vector2(0.58, 0.50))
 	var ankle_r := _make_joint(knee_r, "res://assets/rig/%s_foot_r.png" % prefix, Vector2(0.63, 0.90), Vector2(0.60, 0.71))
 
-	# Torso -> Neck/Head & Right Shoulder -> Elbow
-	var torso := _make_joint(visual_root, "res://assets/rig/%s_torso.png" % prefix, Vector2(0.50, 0.49), Vector2.ZERO, true)
+	var torso := _make_joint(idle_rig_root, "res://assets/rig/%s_torso.png" % prefix, Vector2(0.50, 0.49), Vector2.ZERO, true)
 	var shoulder := _make_joint(torso, "res://assets/rig/%s_arm_upper.png" % prefix, Vector2(0.22, 0.24), Vector2(0.50, 0.49))
 	var elbow := _make_joint(shoulder, "res://assets/rig/%s_arm_lower.png" % prefix, Vector2(0.15, 0.395), Vector2(0.22, 0.24))
 	var head := _make_joint(torso, "res://assets/rig/%s_head.png" % prefix, Vector2(0.49, 0.195), Vector2(0.50, 0.49))
@@ -146,8 +163,8 @@ func _build_chipy_rig() -> void:
 	var sample_tex: Texture2D = load("res://assets/rig/chipy_body.png")
 	tex_size = sample_tex.get_size()
 
-	var tail := _make_joint(visual_root, "res://assets/rig/chipy_tail.png", Vector2(0.56, 0.74), Vector2.ZERO, true)
-	var body := _make_joint(visual_root, "res://assets/rig/chipy_body.png", Vector2(0.45, 0.88), Vector2.ZERO, true)
+	var tail := _make_joint(idle_rig_root, "res://assets/rig/chipy_tail.png", Vector2(0.56, 0.74), Vector2.ZERO, true)
+	var body := _make_joint(idle_rig_root, "res://assets/rig/chipy_body.png", Vector2(0.45, 0.88), Vector2.ZERO, true)
 	var head := _make_joint(body, "res://assets/rig/chipy_head.png", Vector2(0.38, 0.48), Vector2(0.45, 0.88))
 	joints = {"tail": tail, "body": body, "head": head}
 
@@ -155,11 +172,10 @@ func _build_buho_rig() -> void:
 	var sample_tex: Texture2D = load("res://assets/rig/buho_body.png")
 	tex_size = sample_tex.get_size()
 
-	var cane := _make_joint(visual_root, "res://assets/rig/buho_cane.png", Vector2(0.24, 0.38), Vector2.ZERO, true)
-	var body := _make_joint(visual_root, "res://assets/rig/buho_body.png", Vector2(0.50, 0.88), Vector2.ZERO, true)
+	var cane := _make_joint(idle_rig_root, "res://assets/rig/buho_cane.png", Vector2(0.24, 0.38), Vector2.ZERO, true)
+	var body := _make_joint(idle_rig_root, "res://assets/rig/buho_body.png", Vector2(0.50, 0.88), Vector2.ZERO, true)
 	var head := _make_joint(body, "res://assets/rig/buho_head.png", Vector2(0.49, 0.34), Vector2(0.50, 0.88))
 
-	# Add open-beak sprite layer directly inside head joint (steady head, moving beak!)
 	var open_spr := Sprite2D.new()
 	open_spr.texture = load("res://assets/rig/buho_head_open.png")
 	open_spr.centered = false
@@ -178,13 +194,25 @@ func set_beak_open(open_state: bool) -> void:
 		(joints["open_spr"] as Sprite2D).visible = open_state
 		(joints["closed_spr"] as Sprite2D).visible = not open_state
 
+func _set_walking_visual(walking_now: bool) -> void:
+	is_walking = walking_now
+	if walk_sprite != null:
+		walk_sprite.visible = walking_now
+		idle_rig_root.visible = not walking_now
+		if walking_now:
+			if not walk_sprite.is_playing():
+				walk_sprite.play("walk")
+		else:
+			walk_sprite.stop()
+
 func walk_to(dest: Vector2, target_height: float, arrive_cb: Callable = Callable()) -> void:
 	walk_target = dest
 	on_arrive_cb = arrive_cb
 	if absf(dest.x - position.x) > 4.0:
 		facing_left = dest.x < position.x
 		_apply_flip_scale()
-	is_walking = position.distance_to(dest) > 6.0
+	var should_walk := position.distance_to(dest) > 6.0
+	_set_walking_visual(should_walk)
 	if not is_walking:
 		set_target_height_px(target_height)
 		if on_arrive_cb.is_valid():
@@ -197,7 +225,7 @@ func walk_to(dest: Vector2, target_height: float, arrive_cb: Callable = Callable
 		set_meta("total_dist", maxf(1.0, position.distance_to(dest)))
 
 func stop_walk() -> void:
-	is_walking = false
+	_set_walking_visual(false)
 	on_arrive_cb = Callable()
 
 func _process(delta: float) -> void:
@@ -209,7 +237,7 @@ func _process(delta: float) -> void:
 		var step := walk_speed * delta
 		if dist <= step:
 			position = walk_target
-			is_walking = false
+			_set_walking_visual(false)
 			if has_meta("goal_height"):
 				set_target_height_px(get_meta("goal_height"))
 			if on_arrive_cb.is_valid():
@@ -224,62 +252,29 @@ func _process(delta: float) -> void:
 				var h_now := lerpf(get_meta("start_height"), get_meta("goal_height"), prog)
 				set_target_height_px(h_now)
 
-	walk_blend = move_toward(walk_blend, 1.0 if is_walking else 0.0, delta * 5.5)
-
 	if kind == "boy" or kind == "girl":
-		_animate_human(delta)
+		_animate_human_idle()
 	elif kind == "chipy":
 		_animate_chipy()
 	elif kind == "buho":
 		_animate_buho()
 
-func _animate_human(_delta: float) -> void:
+func _animate_human_idle() -> void:
+	if is_walking:
+		# Subtle organic step cadence bob on top of the drawn 4-frame side walk cycle
+		visual_root.position.y = -absf(sin(anim_time * 10.3)) * 2.2
+		return
 	if not joints.has("torso"):
 		return
-	# Gait cycle frequency (~1.55 strides/sec — natural unhurried human pace)
-	var ph := anim_time * 8.4
+	var idle_head := sin(anim_time * 1.5) * 0.030 + (sin(anim_time * 11.0) * 0.045 if is_speaking else 0.0)
+	var idle_arm := sin(anim_time * 1.7) * 0.035 + (-0.16 * (0.5 + 0.5 * sin(anim_time * 7.5)) if is_speaking else 0.0)
+	var idle_elbow := -0.04 + (-0.22 * (0.5 + 0.5 * sin(anim_time * 7.5)) if is_speaking else 0.0)
+	var idle_bob := sin(anim_time * 1.9) * 1.6
 
-	# Idle subtle breathing & gestures
-	var idle_head := sin(anim_time * 1.5) * 0.032 + (sin(anim_time * 11.0) * 0.045 if is_speaking else 0.0)
-	var idle_arm := sin(anim_time * 1.7) * 0.038 + (-0.16 * (0.5 + 0.5 * sin(anim_time * 7.5)) if is_speaking else 0.0)
-	var idle_elbow := -0.05 + (-0.22 * (0.5 + 0.5 * sin(anim_time * 7.5)) if is_speaking else 0.0)
-	var idle_bob := sin(anim_time * 1.9) * 1.8
-
-	# Realistic multi-joint human gait kinematics (hip, knee bend on lift, ankle flex, arm & elbow swing)
-	# Note: visual sprites natively face right; negative rotation swings forward (rightward), positive swings back!
-	var stride_l := sin(ph)
-	var lift_l := maxf(0.0, cos(ph)) # peaks during forward swing!
-	var stride_r := sin(ph + PI)
-	var lift_r := maxf(0.0, cos(ph + PI))
-
-	var w_hip_l := -stride_l * 0.30
-	var w_knee_l := lift_l * 0.56 + maxf(0.0, stride_l) * 0.10 # knee bends backwards naturally during swing
-	var w_ankle_l := -lift_l * 0.24 + stride_l * 0.14
-
-	var w_hip_r := -stride_r * 0.30
-	var w_knee_r := lift_r * 0.56 + maxf(0.0, stride_r) * 0.10
-	var w_ankle_r := -lift_r * 0.24 + stride_r * 0.14
-
-	var w_shoulder := stride_l * 0.34 # opposite phase to left leg
-	var w_elbow := -0.14 - maxf(0.0, -stride_l) * 0.38 # bends forward at elbow!
-	var w_torso := 0.04 + sin(ph * 2.0) * 0.018
-	var w_head := -0.02 + sin(ph * 2.0 + 0.6) * 0.022
-	var w_bob := -absf(cos(ph)) * 6.5
-
-	(joints["hip_l"] as Node2D).rotation = lerpf(0.0, w_hip_l, walk_blend)
-	(joints["knee_l"] as Node2D).rotation = lerpf(0.0, w_knee_l, walk_blend)
-	(joints["ankle_l"] as Node2D).rotation = lerpf(0.0, w_ankle_l, walk_blend)
-
-	(joints["hip_r"] as Node2D).rotation = lerpf(0.0, w_hip_r, walk_blend)
-	(joints["knee_r"] as Node2D).rotation = lerpf(0.0, w_knee_r, walk_blend)
-	(joints["ankle_r"] as Node2D).rotation = lerpf(0.0, w_ankle_r, walk_blend)
-
-	(joints["shoulder"] as Node2D).rotation = lerpf(idle_arm, w_shoulder, walk_blend)
-	(joints["elbow"] as Node2D).rotation = lerpf(idle_elbow, w_elbow, walk_blend)
-	(joints["torso"] as Node2D).rotation = lerpf(0.0, w_torso, walk_blend)
-	(joints["head"] as Node2D).rotation = lerpf(idle_head, w_head, walk_blend)
-
-	visual_root.position.y = lerpf(idle_bob, w_bob, walk_blend)
+	(joints["shoulder"] as Node2D).rotation = idle_arm
+	(joints["elbow"] as Node2D).rotation = idle_elbow
+	(joints["head"] as Node2D).rotation = idle_head
+	visual_root.position.y = idle_bob
 
 func _animate_chipy() -> void:
 	if not joints.has("tail"):
@@ -294,7 +289,6 @@ func _animate_chipy() -> void:
 func _animate_buho() -> void:
 	if not joints.has("cane"):
 		return
-	# Steady dignified posture: no sideways head wobble, gentle breathing & subtle cane gesture
 	(joints["head"] as Node2D).rotation = 0.0
 	(joints["cane"] as Node2D).rotation = sin(anim_time * (5.2 if is_speaking else 1.4)) * (0.055 if is_speaking else 0.018)
 	visual_root.position.y = sin(anim_time * 1.6) * 1.4

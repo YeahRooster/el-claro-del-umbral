@@ -43,6 +43,14 @@ var state := {
 		"key": false,
 		"seed": false,
 		"awakened": false
+	},
+	"visited_observatorio": false,
+	"obs_puzzle": {
+		"stone_read": false,
+		"lens_inspected": false,
+		"compass_calibrated": false,
+		"rings": [1, 2, 0], # objetivo: [0, 0, 0]
+		"solved": false
 	}
 }
 
@@ -180,6 +188,11 @@ var cabin_feedback_lbl: Label
 var tree_modal: Control
 var tree_status_lbls: Dictionary = {}
 var tree_feedback_lbl: Label
+
+var obs_modal: Control
+var obs_status_lbls: Dictionary = {}
+var obs_ring_btns: Array[Button] = []
+var obs_feedback_lbl: Label
 
 # Scene hotspot nodes dictionary
 var item_nodes: Dictionary = {}
@@ -323,12 +336,15 @@ func _any_modal_open() -> bool:
 		journal_modal.visible or
 		circuit_modal.visible or
 		cabin_door_modal.visible or
-		tree_modal.visible
+		tree_modal.visible or
+		(obs_modal != null and obs_modal.visible)
 	)
 
 func _clamp_walk_point(mp: Vector2) -> Vector2:
 	var sc: String = state["scene"]
-	if sc == "cabana":
+	if sc == "observatorio":
+		return Vector2(clampf(mp.x, 340.0, 1220.0), clampf(mp.y, 800.0, 950.0))
+	elif sc == "cabana":
 		return Vector2(clampf(mp.x, 380.0, 1050.0), clampf(mp.y, 810.0, 955.0))
 	elif sc == "compuerta":
 		var x := clampf(mp.x, 340.0, 810.0)
@@ -348,7 +364,10 @@ func _clamp_walk_point(mp: Vector2) -> Vector2:
 
 func _compute_depth_height(pos_y: float) -> float:
 	var sc: String = state["scene"]
-	if sc == "cabana":
+	if sc == "observatorio":
+		var t := clampf((pos_y - 800.0) / 150.0, 0.0, 1.0)
+		return lerpf(340.0, 425.0, t)
+	elif sc == "cabana":
 		var t := clampf((pos_y - 810.0) / 145.0, 0.0, 1.0)
 		return lerpf(420.0, 495.0, t)
 	elif sc == "compuerta":
@@ -411,6 +430,8 @@ func _rebuild_scene_hotspots() -> void:
 					_switch_scene("compuerta")
 				)
 			)
+			if state["tree_puzzle"]["awakened"]:
+				_add_portal_pill("Subir al Observatorio (Cap. 2) >>", Vector2(960, 560), _try_enter_observatorio)
 	elif sc == "compuerta":
 		_add_hidden_object("celda", Vector2(438, 534), 54.0, -14.0, true)
 		_add_hidden_object("llave", Vector2(220, 664), 38.0, 38.0, true)
@@ -453,6 +474,21 @@ func _rebuild_scene_hotspots() -> void:
 		_add_portal_pill("<< Salir de la cabaña", Vector2(330, 520), func() -> void:
 			player_puppet.walk_to(Vector2(410, 845), _compute_depth_height(845.0), func() -> void:
 				_switch_scene("compuerta")
+			)
+		)
+	elif sc == "observatorio":
+		# Mesa de piedra grabada con pergamino estelar
+		_add_invisible_zone(Vector2(1445, 760), Vector2(240, 150), true, func() -> void:
+			player_puppet.walk_to(Vector2(1150, 850), _compute_depth_height(850.0), _inspect_observatory_stone_table)
+		)
+		# Telescopio y Astrolabio de Bronce
+		_add_invisible_zone(Vector2(1205, 565), Vector2(215, 250), true, func() -> void:
+			player_puppet.walk_to(Vector2(1070, 825), _compute_depth_height(825.0), _open_observatory_modal)
+		)
+		# Escalera de regreso al Claro nocturno
+		_add_portal_pill("<< Bajar al Claro", Vector2(220, 745), func() -> void:
+			player_puppet.walk_to(Vector2(355, 845), _compute_depth_height(845.0), func() -> void:
+				_switch_scene("claro")
 			)
 		)
 
@@ -576,6 +612,10 @@ func _apply_lighting_for_scene() -> void:
 		elif sc == "compuerta":
 			night_modulate.color = Color(0.38, 0.45, 0.64, 1.0) if has_lantern else Color(0.24, 0.30, 0.47, 1.0)
 			lantern_light.visible = has_lantern
+		elif sc == "observatorio":
+			# El mirador tiene sus dos faroles colgantes encendidos bajo el cielo estrellado
+			night_modulate.color = Color(0.84, 0.88, 0.98, 1.0)
+			lantern_light.visible = false
 		else:
 			night_modulate.color = Color(0.46, 0.54, 0.74, 1.0) if has_lantern else Color(0.28, 0.34, 0.50, 1.0)
 			lantern_light.visible = has_lantern
@@ -594,7 +634,11 @@ func _switch_scene(target_scene: String) -> void:
 
 	if target_scene == "claro":
 		chipy_puppet.visible = true
-		buho_puppet.visible = state["met_arquimedes"] or is_night
+		chipy_puppet.position = Vector2(1055, 895)
+		chipy_puppet.set_target_height_px(152.0)
+		buho_puppet.visible = state["met_arquimedes"] or state["water_restored"] or is_night
+		buho_puppet.position = Vector2(1385, 895)
+		buho_puppet.set_target_height_px(218.0)
 		player_puppet.position = Vector2(880, 860) if not is_night else Vector2(535, 885)
 		player_puppet.set_target_height_px(_compute_depth_height(player_puppet.position.y))
 
@@ -657,6 +701,31 @@ func _switch_scene(target_scene: String) -> void:
 		if not state["visited_cabin"]:
 			state["visited_cabin"] = true
 			_set_dialogue(state["player_name"], "player", "asombro", "¡Logré abrir la puerta! Huele a madera vieja y hierbas secas... Hay instrumentos antiguos y un diario abierto sobre la mesa.")
+
+	elif target_scene == "observatorio":
+		audio.set_mode("night")
+		_set_bg_texture("res://assets/fondos/escena_4_observatorio_noche.jpg")
+		chipy_puppet.visible = true
+		chipy_puppet.position = Vector2(735, 845)
+		chipy_puppet.set_target_height_px(138.0)
+		buho_puppet.visible = true
+		buho_puppet.position = Vector2(895, 835)
+		buho_puppet.set_target_height_px(202.0)
+		badge_lbl.text = "Cap. 2 · Observatorio de las Copas · Noche"
+		player_puppet.position = Vector2(460, 875)
+		player_puppet.set_target_height_px(_compute_depth_height(875.0))
+		_populate_ambient_night_orbs()
+		night_orbs_visual.visible = true
+
+		if not state["visited_observatorio"]:
+			state["visited_observatorio"] = true
+			_open_scroll("Capítulo 2 · Las Alturas del Bosque", "El Mirador del Observatorio", [
+				"Guiados por el Mapa del Guardabosques y la aguja fiel de la Brújula antigua, subieron por una escalera de madera y sogas tejida entre las ramas gigantes del roble mayor.\n\nAllí arriba, por encima del murmullo del arroyo, se abría una terraza circular frente a un mar de copas y estrellas. Un antiguo telescopio de bronce y una mesa de piedra tallada aguardaban en silencio.",
+				"—Aquí trabajábamos junto al último guardabosques —explicó el Maestro Arquímedes mirando el horizonte—. El resplandor blanco de la ciudad desorienta a las aves migratorias nocturnas. Si usamos tu Lupa en la mesa de piedra y calibramos el telescopio, podremos encender otra vez el Faro Estelar de luz ámbar."
+			], "Explorar el Observatorio", func() -> void:
+				objective_lbl.text = "Objetivo: Examiná la mesa de piedra con la Lupa y calibrá el Telescopio"
+				_set_dialogue("Maestro Arquímedes", "buho", "asombro", "Inspeccioná primero los grabados diminutos de la mesa de piedra de la derecha usando tu Lupa de latón, %s." % state["player_name"])
+			)
 
 	_apply_lighting_for_scene()
 	_rebuild_scene_hotspots()
@@ -869,6 +938,7 @@ func _build_ui() -> void:
 	_build_circuit_modal()
 	_build_cabin_door_modal()
 	_build_tree_modal()
+	_build_observatory_modal()
 
 func _hud_icon_btn(icon_path: String, txt: String, cb: Callable) -> Button:
 	var btn := _styled_pill_button("")
@@ -1668,14 +1738,223 @@ func _collect_night_orb(orb_id: String, lore: String) -> void:
 	_set_dialogue(state["player_name"], "player", "asombro", "%s (%d de 3 orbes reunidos)." % [lore, cnt])
 
 func _finish_chapter_one() -> void:
+	_rebuild_scene_hotspots()
 	_add_journal("Fin del Capítulo 1: Despertaste el Árbol del Umbral y abriste la senda hacia el Observatorio de las Copas.")
 	_open_scroll("Epílogo · Capítulo 1 Completado", "El Despertar del Umbral", [
 		"Al liberar los tres orbes sobre la semilla recién plantada, un haz tibio subió por la corteza del árbol antiguo como si el bosque volviera a respirar profundo después de muchos años.\n\nLas espirales talladas en la madera dibujaron en el aire un sendero de luces hacia lo alto de la montaña, donde asoma el viejo Observatorio de las Copas.",
-		"—¿Ves, %s? —murmuró el Maestro Arquímedes mientras el agua cantaba detrás—. No hiciste magia de la nada: escuchaste, entendiste cómo se cierra un circuito, guardaste herramientas olvidadas y te animaste a mirar en la oscuridad.\n\nEl Capítulo 1 ha concluido... y la senda hacia el Capítulo 2 está abierta." % state["player_name"]
-	], "Seguir explorando", func() -> void:
-		objective_lbl.text = "Capítulo 1 completado — Camino al Observatorio desbloqueado"
-		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "¡Magnífico trabajo, %s! Con la lupa, la brújula y el mapa del guardabosques ya estamos listos para emprender el Capítulo 2." % state["player_name"])
+		"—¿Ves, %s? —murmuró el Maestro Arquímedes mientras el agua cantaba detrás—. No hiciste magia de la nada: escuchaste, entendiste cómo se cierra un circuito, guardaste herramientas olvidadas y te animaste a mirar en la oscuridad.\n\nCon el Mapa, la Brújula y la Lupa de la cabaña, ya podés subir al Observatorio de las Copas (Capítulo 2)." % state["player_name"]
+	], "Desbloquear Capítulo 2", func() -> void:
+		objective_lbl.text = "Objetivo: Subí al Observatorio de las Copas (o buscá Mapa, Brújula y Lupa en la cabaña)"
+		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "¡Magnífico trabajo, %s! Se abrió el sendero luminoso en el centro del claro para subir al Observatorio de las Copas. Asegurate de llevar el Mapa, la Brújula y la Lupa de la cabaña." % state["player_name"])
 	)
+
+func _try_enter_observatorio() -> void:
+	var inv: Array = state["inventory"]
+	if not inv.has("mapa") or not inv.has("brujula"):
+		_set_dialogue(
+			"Maestro Arquímedes", "buho", "enojo",
+			"El sendero hacia las copas altas es intrincado de noche, %s. Necesitás el Mapa del Guardabosques y la Brújula antigua que quedaron dentro de la cabaña del puesto." % state["player_name"]
+		)
+		return
+	player_puppet.walk_to(Vector2(950, 840), _compute_depth_height(840.0), func() -> void:
+		_switch_scene("observatorio")
+	)
+
+func _inspect_observatory_stone_table() -> void:
+	var inv: Array = state["inventory"]
+	if not inv.has("lupa"):
+		_set_dialogue(state["player_name"], "player", "enojo", "Hay inscripciones diminutas grabadas sobre la piedra y el pergamino, pero son tan pequeñas que no logro leerlas a simple vista. Necesito la Lupa de latón de la cabaña.")
+		return
+	state["obs_puzzle"]["stone_read"] = true
+	audio.play_sfx("chime")
+	_add_journal("Código del Observatorio (leído con Lupa): I. Horizonte Norte · II. Constelación del Búho Mayor · III. Filtro Ámbar Suave (protege a las aves de la contaminación lumínica).")
+	_open_scroll("Descubrimiento con Lupa · Mesa de Piedra", " Tabla Astronómica del Guardabosques", [
+		"Al acercar la Lupa de latón a la piedra tallada, las líneas diminutas cobran total nitidez:\n\n“Para encender el Faro Guía sin encandilar a las aves nocturnas, calibrá el telescopio en tres pasos:”",
+		"“1. Horizonte: MONTE NORTE (guiado por la Brújula).\n 2. Estrella Guía: BÚHO MAYOR.\n 3. Cristal del Prisma: ÁMBAR SUAVE (la luz blanca artificial desorienta el vuelo nocturno; la luz ámbar tenue acompaña sin dañar el ecosistema).”"
+	], "Ir al Telescopio", func() -> void:
+		objective_lbl.text = "Objetivo: Tocá el Telescopio de bronce y alineá los 3 anillos según la tabla"
+	)
+
+func _build_observatory_modal() -> void:
+	obs_modal = _make_modal_backdrop()
+	var satchel := TextureRect.new()
+	satchel.texture = tex_backpack_panel
+	satchel.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	satchel.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	satchel.size = Vector2(1100, 650)
+	satchel.position = Vector2((VIEW_W - 1100) * 0.5, (VIEW_H - 650) * 0.5)
+	obs_modal.add_child(satchel)
+
+	var vb := VBoxContainer.new()
+	vb.position = Vector2(76, 58)
+	vb.size = Vector2(948, 534)
+	vb.add_theme_constant_override("separation", 14)
+	satchel.add_child(vb)
+
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := Label.new()
+	title.text = "Telescopio y Faro Estelar del Observatorio"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", font_calligraphic)
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color(0.20, 0.14, 0.08))
+	head.add_child(title)
+	var cl := _styled_pill_button("X")
+	cl.pressed.connect(func() -> void: obs_modal.visible = false)
+	head.add_child(cl)
+
+	var prep_row := HBoxContainer.new()
+	prep_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	prep_row.add_theme_constant_override("separation", 18)
+	vb.add_child(prep_row)
+
+	_add_obs_prep_card(prep_row, "lens", "1. Ocular Grabado", "Sin inspeccionar", "Usar Lupa", func() -> void:
+		if not (state["inventory"] as Array).has("lupa"):
+			obs_feedback_lbl.text = "Necesitás la Lupa de latón (está sobre la mesa dentro de la Cabaña del Guardabosques)."
+			return
+		state["obs_puzzle"]["lens_inspected"] = true
+		audio.play_sfx("click")
+		obs_feedback_lbl.text = "Con la lupa descubriste las marcas milimétricas de calibración en el ocular."
+		_refresh_obs_ui()
+	)
+	_add_obs_prep_card(prep_row, "compass", "2. Rumbo del Pedestal", "Sin orientar", "Usar Brújula y Mapa", func() -> void:
+		if not (state["inventory"] as Array).has("brujula") or not (state["inventory"] as Array).has("mapa"):
+			obs_feedback_lbl.text = "Necesitás la Brújula antigua y el Mapa del Guardabosques."
+			return
+		state["obs_puzzle"]["compass_calibrated"] = true
+		audio.play_sfx("click")
+		obs_feedback_lbl.text = "Alineaste la base del telescopio con el norte magnético del Mapa."
+		_refresh_obs_ui()
+	)
+
+	var rings_lbl := Label.new()
+	rings_lbl.text = "3. Alineá los tres anillos de bronce (consultá la mesa de piedra con tu Lupa):"
+	rings_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rings_lbl.add_theme_font_override("font", font_hand_bold)
+	rings_lbl.add_theme_font_size_override("font_size", 19)
+	rings_lbl.add_theme_color_override("font_color", Color(0.24, 0.16, 0.08))
+	vb.add_child(rings_lbl)
+
+	var ring_row := HBoxContainer.new()
+	ring_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	ring_row.add_theme_constant_override("separation", 16)
+	vb.add_child(ring_row)
+
+	var ring_options := [
+		["Horizonte: MONTE NORTE", "Horizonte: VALLE SUR", "Horizonte: RUTA ESTE"],
+		["Estrella: BÚHO MAYOR", "Estrella: FLECHA ROJA", "Estrella: RÍO DE PLATA"],
+		["Prisma: ÁMBAR SUAVE", "Prisma: BLANCO INTENSO", "Prisma: AZUL FRÍO"]
+	]
+	obs_ring_btns.clear()
+	for i in range(3):
+		var rb := _styled_pill_button(ring_options[i][state["obs_puzzle"]["rings"][i]])
+		rb.custom_minimum_size = Vector2(280, 56)
+		var r_idx := i
+		rb.pressed.connect(func() -> void:
+			if state["obs_puzzle"]["solved"]:
+				return
+			var rings: Array = state["obs_puzzle"]["rings"]
+			rings[r_idx] = (int(rings[r_idx]) + 1) % 3
+			audio.play_sfx("click")
+			_refresh_obs_ui()
+		)
+		obs_ring_btns.append(rb)
+		ring_row.add_child(rb)
+
+	var activate_btn := _primary_green_button("Encender Faro Estelar >>")
+	activate_btn.pressed.connect(_try_solve_observatory)
+	vb.add_child(activate_btn)
+
+	obs_feedback_lbl = Label.new()
+	obs_feedback_lbl.text = "Inspeccioná primero la mesa de piedra junto al telescopio con tu Lupa para conocer la combinación."
+	obs_feedback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	obs_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	obs_feedback_lbl.add_theme_font_override("font", font_hand_bold)
+	obs_feedback_lbl.add_theme_font_size_override("font_size", 18)
+	obs_feedback_lbl.add_theme_color_override("font_color", Color(0.24, 0.17, 0.10))
+	vb.add_child(obs_feedback_lbl)
+
+func _add_obs_prep_card(parent_row: HBoxContainer, key: String, title_t: String, status_t: String, btn_t: String, cb: Callable) -> void:
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(360, 155)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.95, 0.89, 0.95)
+	sb.border_color = Color(0.58, 0.46, 0.32, 0.9)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(14)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	card.add_theme_stylebox_override("panel", sb)
+
+	var cv := VBoxContainer.new()
+	cv.alignment = BoxContainer.ALIGNMENT_CENTER
+	cv.add_theme_constant_override("separation", 6)
+	card.add_child(cv)
+
+	var tl := Label.new()
+	tl.text = title_t
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tl.add_theme_font_override("font", font_hand_bold)
+	tl.add_theme_font_size_override("font_size", 19)
+	tl.add_theme_color_override("font_color", Color(0.18, 0.13, 0.08))
+	cv.add_child(tl)
+
+	var sl := Label.new()
+	sl.text = status_t
+	sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sl.add_theme_font_override("font", font_hand)
+	sl.add_theme_font_size_override("font_size", 16)
+	sl.add_theme_color_override("font_color", Color(0.38, 0.30, 0.22))
+	cv.add_child(sl)
+	obs_status_lbls[key] = sl
+
+	var b := _primary_green_button(btn_t)
+	b.pressed.connect(cb)
+	cv.add_child(b)
+	parent_row.add_child(card)
+
+func _open_observatory_modal() -> void:
+	if state["obs_puzzle"]["solved"]:
+		_set_dialogue("Maestro Arquímedes", "buho", "alegre", "El Faro Estelar ya brilla con luz ámbar suave guiando a las aves nocturnas por encima del valle.")
+		return
+	_refresh_obs_ui()
+	obs_modal.visible = true
+
+func _refresh_obs_ui() -> void:
+	var op: Dictionary = state["obs_puzzle"]
+	(obs_status_lbls["lens"] as Label).text = "Calibrado con Lupa (OK)" if op["lens_inspected"] else "Sin inspeccionar"
+	(obs_status_lbls["compass"] as Label).text = "Orientado al Norte (OK)" if op["compass_calibrated"] else "Sin orientar"
+	var ring_options := [
+		["Horizonte: MONTE NORTE", "Horizonte: VALLE SUR", "Horizonte: RUTA ESTE"],
+		["Estrella: BÚHO MAYOR", "Estrella: FLECHA ROJA", "Estrella: RÍO DE PLATA"],
+		["Prisma: ÁMBAR SUAVE", "Prisma: BLANCO INTENSO", "Prisma: AZUL FRÍO"]
+	]
+	for i in range(3):
+		obs_ring_btns[i].text = ring_options[i][op["rings"][i]]
+
+func _try_solve_observatory() -> void:
+	var op: Dictionary = state["obs_puzzle"]
+	if not op["lens_inspected"] or not op["compass_calibrated"]:
+		obs_feedback_lbl.text = "Primero calibrá el ocular con la Lupa y orientá el pedestal con la Brújula y el Mapa."
+		return
+	var rings: Array = op["rings"]
+	if rings[0] == 0 and rings[1] == 0 and rings[2] == 0:
+		op["solved"] = true
+		audio.play_sfx("orb")
+		obs_modal.visible = false
+		_add_journal("Capítulo 2 Completado: Encendiste el Faro Estelar de luz ámbar, protegiendo el vuelo nocturno de las aves migratorias.")
+		_open_scroll("Epílogo · Capítulo 2 Completado", "El Faro de las Copas", [
+			"El prisma de bronce capturó el brillo de la constelación del Búho Mayor y proyectó un pulso tibio de luz ámbar sobre las copas más altas, sin encandilar al bosque.\n\nA lo lejos, una bandada silenciosa de aves nocturnas corrigió su rumbo alejándose del resplandor artificial de las grúas para descansar en las ramas seguras del valle.",
+			"—La ciencia y el respeto caminan juntos, %s —dijo el Maestro Arquímedes acomodándose los anteojos—. No hace falta apagar al mundo humano para salvar al bosque; alcanza con aprender a iluminar sin cegar.\n\n¡Felicitaciones! Completaste los Capítulos 1 y 2 de El Claro del Umbral." % state["player_name"]
+		], "Celebrar en el Mirador", func() -> void:
+			objective_lbl.text = "Capítulos 1 y 2 completados — El Claro y el Observatorio están en armonía"
+			_set_dialogue("Chipy", "chipy", "alegre", "¡Lo logramos, %s! Agua limpia abajo y estrellas claras arriba. ¡Este equipo es imparable!" % state["player_name"])
+		)
+	else:
+		obs_feedback_lbl.text = "La luz todavía se dispersa o encandila. Revisá la tabla en la mesa de piedra con tu Lupa (Monte Norte · Búho Mayor · Ámbar Suave)."
 
 # ---------------- DIALOGUES & LIP-SYNC ----------------
 
@@ -1783,7 +2062,11 @@ func _talk_to_chipy() -> void:
 	elif not state["water_restored"]:
 		_set_dialogue("Chipy", "chipy", "enojo", "¡Sin agua el musgo se seca y me quedo sin escondites! Yo guardé un cable brillante bien adentro del tronco hueco... y por el sendero del fondo se llega a la vieja compuerta.")
 	else:
-		_set_dialogue("Chipy", "chipy", "alegre", "¡Agua fresca corriendo otra vez por el claro! ¡Sos increíble, %s! Cuando quieras ver las luces de la noche, hablá con el Maestro Arquímedes." % state["player_name"])
+		_set_dialogue(
+			"Chipy", "chipy", "alegre",
+			"¡Agua fresca corriendo otra vez por el claro! ¡Sos increíble, %s! ¿Aguardamos con el Maestro Arquímedes a que caiga la noche para ver las luces del bosque?" % state["player_name"],
+			[{"label": "Aguardar juntos a que caiga la noche >>", "cb": _begin_gradual_sunset_to_night}]
+		)
 
 func _after_chipy_intro() -> void:
 	state["met_arquimedes"] = true
@@ -1840,23 +2123,23 @@ func _build_start_screen() -> void:
 	var paper := TextureRect.new()
 	paper.texture = tex_parchment
 	paper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	paper.size = Vector2(920, 760)
-	paper.position = Vector2((VIEW_W - 920) * 0.5, (VIEW_H - 760) * 0.5)
+	paper.stretch_mode = TextureRect.STRETCH_SCALE
+	paper.size = Vector2(1060, 720)
+	paper.position = Vector2((VIEW_W - 1060) * 0.5, (VIEW_H - 720) * 0.5)
 	start_screen.add_child(paper)
 
 	var vb := VBoxContainer.new()
-	vb.position = Vector2(125, 104)
-	vb.size = Vector2(670, 560)
+	vb.position = Vector2(150, 92)
+	vb.size = Vector2(760, 536)
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 12)
+	vb.add_theme_constant_override("separation", 10)
 	paper.add_child(vb)
 
 	var ey := Label.new()
-	ey.text = "AVENTURA ILUSTRADA EN GODOT 4 · CAPÍTULO 1"
+	ey.text = "AVENTURA ILUSTRADA · CAPÍTULOS 1 Y 2"
 	ey.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ey.add_theme_font_override("font", font_hand_bold)
-	ey.add_theme_font_size_override("font_size", 17)
+	ey.add_theme_font_size_override("font_size", 18)
 	ey.add_theme_color_override("font_color", Color(0.34, 0.46, 0.33))
 	vb.add_child(ey)
 
@@ -1864,7 +2147,7 @@ func _build_start_screen() -> void:
 	ti.text = "El Claro del Umbral"
 	ti.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ti.add_theme_font_override("font", font_calligraphic)
-	ti.add_theme_font_size_override("font_size", 64)
+	ti.add_theme_font_size_override("font_size", 58)
 	ti.add_theme_color_override("font_color", Color(0.18, 0.12, 0.06))
 	vb.add_child(ti)
 
@@ -1916,14 +2199,14 @@ func _build_start_screen() -> void:
 
 func _make_avatar_card(img_p: String, label_t: String, selected: bool, cb: Callable) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(210, 235)
+	b.custom_minimum_size = Vector2(195, 205)
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(cb)
 
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.size = Vector2(210, 225)
+	vb.size = Vector2(195, 198)
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(vb)
 
@@ -1931,7 +2214,7 @@ func _make_avatar_card(img_p: String, label_t: String, selected: bool, cb: Calla
 	tr.texture = load(img_p)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	tr.custom_minimum_size = Vector2(180, 175)
+	tr.custom_minimum_size = Vector2(165, 150)
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(tr)
 
